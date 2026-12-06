@@ -33,7 +33,7 @@ class ReflectionUseParserTest extends TestCase
      */
     public function testParseToken(): void
     {
-        $reflectionClass = $this->createMock(ReflectionClass::class);
+        $reflectionClass = $this->createStub(ReflectionClass::class);
         $reflectionClass->method('getName')
             ->willReturn('MockClasses\RootConstructor');
         $reflectionClass->method('getFileName')
@@ -53,7 +53,7 @@ class ReflectionUseParserTest extends TestCase
 
         $this->assertEquals($expected, $reflectionTokenResolver->parseToken($reflectionClass));
 
-        $reflectionClass = $this->createMock(ReflectionClass::class);
+        $reflectionClass = $this->createStub(ReflectionClass::class);
         $reflectionClass->method('getName')
             ->willReturn('MockClasses\RootConstructor');
         $reflectionClass->method('getFileName')
@@ -83,7 +83,7 @@ class ReflectionUseParserTest extends TestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('File not found: invalid-file-name');
 
-        $reflectionClass = $this->createMock(ReflectionClass::class);
+        $reflectionClass = $this->createStub(ReflectionClass::class);
         $reflectionClass->method('getName')
             ->willReturn('MockClasses\RootConstructor');
         $reflectionClass->method('getFileName')

@@ -23,6 +23,7 @@ class JsonListsTest extends TestCase
         $file = __DIR__ . '/JsonFiles/ListStrings01.json';
 
         $return = $this->dataMapper()
+            ->list()
             ->json(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -39,6 +40,7 @@ class JsonListsTest extends TestCase
         $file = __DIR__ . '/JsonFiles/ListStrings02.json';
 
         $return = $this->dataMapper()
+            ->list()
             ->json(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -55,6 +57,7 @@ class JsonListsTest extends TestCase
         $file = __DIR__ . '/JsonFiles/ListStrings03.json';
 
         $return = $this->dataMapper()
+            ->list()
             ->json(file_get_contents($file), TypeString::class);
 
         $expected = [

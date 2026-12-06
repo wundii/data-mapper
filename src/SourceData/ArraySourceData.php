@@ -6,7 +6,9 @@ namespace Wundii\DataMapper\SourceData;
 
 use DateTimeInterface;
 use DateTimeZone;
+use Override;
 use ReflectionException;
+use Throwable;
 use Wundii\DataMapper\Dto\Type\ArrayDto;
 use Wundii\DataMapper\Dto\Type\BoolDto;
 use Wundii\DataMapper\Dto\Type\FloatDto;
@@ -17,6 +19,7 @@ use Wundii\DataMapper\Dto\Type\StringDto;
 use Wundii\DataMapper\Enum\DataTypeEnum;
 use Wundii\DataMapper\Enum\SourceTypeEnum;
 use Wundii\DataMapper\Exception\DataMapperException;
+use Wundii\DataMapper\Interface\ConverterAttributeInterface;
 use Wundii\DataMapper\Interface\DataConfigInterface;
 use Wundii\DataMapper\Interface\ElementDtoInterface;
 use Wundii\DataMapper\Interface\ObjectDtoInterface;
@@ -48,7 +51,7 @@ final class ArraySourceData extends AbstractSourceData
 
         if (! $dataType instanceof DataTypeEnum) {
 
-            throw DataMapperException::Error(sprintf('Element array invalid element data type %s for the target %s', $type, $destination));
+            throw DataMapperException::error(sprintf('Element array invalid element data type %s for the target %s', $type, $destination));
         }
 
         foreach ($array as $arrayKey => $arrayValue) {
@@ -59,17 +62,21 @@ final class ArraySourceData extends AbstractSourceData
                 ? $this->detectDataType($value)
                 : $dataType;
 
-            /** ignore phpstan rules, because $dataType has the correct data type */
-            $data = match ($elementDataType) {
-                DataTypeEnum::NULL => new NullDto($name),
-                DataTypeEnum::BOOLEAN => new BoolDto($this->boolValue($value, $name), $name),
-                DataTypeEnum::INTEGER => new IntDto($this->intValue($value, $name), $name),
-                DataTypeEnum::FLOAT => new FloatDto($this->floatValue($value, $name), $name),
-                /** @phpstan-ignore-next-line argument.type */
-                DataTypeEnum::OBJECT => $this->elementObject($dataConfig, $value, $type, $name),
-                DataTypeEnum::ARRAY => $this->elementArray($dataConfig, (array) $value, null, $name),
-                DataTypeEnum::STRING => new StringDto($this->stringValue($value, $name), $name),
-            };
+            try {
+                $data = match ($elementDataType) {
+                    DataTypeEnum::NULL => new NullDto($name),
+                    DataTypeEnum::BOOLEAN => is_bool($value) ? new BoolDto($value, $name) : $this->valueDtoFactory->bool($this->boolValue($value, $name), $name),
+                    DataTypeEnum::INTEGER => is_int($value) ? new IntDto($value, $name) : $this->valueDtoFactory->int($this->intValue($value, $name), $name),
+                    DataTypeEnum::FLOAT => is_float($value) ? new FloatDto($value, $name) : $this->valueDtoFactory->float($this->floatValue($value, $name), $name),
+                    /** @phpstan-ignore-next-line argument.type */
+                    DataTypeEnum::OBJECT => $this->elementObject($dataConfig, $value, $type, $name),
+                    DataTypeEnum::ARRAY => $this->elementArray($dataConfig, (array) $value, null, $name),
+                    DataTypeEnum::STRING => new StringDto(is_string($value) ? $value : $this->stringValue($value, $name), $name),
+                    DataTypeEnum::UNION => throw DataMapperException::error('Element array invalid element data type for the target ' . $name),
+                };
+            } catch (DataMapperException $dataMapperException) {
+                throw $dataMapperException->prependPath($arrayKey);
+            }
 
             if ($data === null) {
                 continue;
@@ -82,7 +89,7 @@ final class ArraySourceData extends AbstractSourceData
     }
 
     /**
-     * @param int|string[] $array
+     * @param array<int|string, mixed>|int|string|null $array
      * @param class-string<T>|T|null $objectOrClass
      * @throws DataMapperException|ReflectionException
      */
@@ -112,26 +119,31 @@ final class ArraySourceData extends AbstractSourceData
         }
 
         if (
-            is_string($objectOrClass)
+            array_key_exists('date', $array)
+            && is_string($objectOrClass)
             && is_a($objectOrClass, DateTimeInterface::class, true)
-            && array_key_exists('date', $array)
         ) {
-            $timezone = array_key_exists('timezone', $array)
-                ? new DateTimeZone($array['timezone'])
-                : null;
-            $instance = new $objectOrClass($array['date'], $timezone);
+            try {
+                $timezone = is_string($array['timezone'] ?? null)
+                    ? new DateTimeZone($array['timezone'])
+                    : null;
+                $instance = new $objectOrClass($array['date'], $timezone);
+            } catch (Throwable $throwable) {
+                throw DataMapperException::fromThrowable('Could not create an instance of ' . $objectOrClass, $throwable);
+            }
 
             return new ObjectDto($instance, [], $destination);
         }
 
         /** @phpstan-ignore-next-line  */
         $reflectionObjectDto = $this->resolveObjectDto($objectOrClass ?: '');
+        $approach = $dataConfig->getApproach();
 
         foreach ($array as $arrayKey => $arrayValue) {
             $arrayKey = (string) $arrayKey;
             $value = $arrayValue;
 
-            $elementDto = $reflectionObjectDto->findElementDto($dataConfig->getApproach(), $arrayKey);
+            $elementDto = $reflectionObjectDto->findElementDto($approach, $arrayKey);
             if (! $elementDto instanceof ElementDtoInterface) {
                 continue;
             }
@@ -140,22 +152,39 @@ final class ArraySourceData extends AbstractSourceData
             $dataType = $elementDto->getDataType();
             $targetType = $elementDto->getTargetType();
 
-            /** @phpstan-ignore-next-line */
             if ($elementDto->isNullable() && ($value === null || $value === '')) {
                 $dataType = DataTypeEnum::NULL;
             }
 
-            $data = match ($dataType) {
-                DataTypeEnum::NULL => new NullDto($name),
-                DataTypeEnum::INTEGER => new IntDto($this->intValue($value, $name), $name),
-                DataTypeEnum::FLOAT => new FloatDto($this->floatValue($value, $name), $name),
-                DataTypeEnum::BOOLEAN => new BoolDto($this->boolValue($value, $name), $name),
-                DataTypeEnum::ARRAY => $this->elementArray($dataConfig, (array) $arrayValue, $targetType, $name),
-                /** @phpstan-ignore-next-line argument.type */
-                DataTypeEnum::OBJECT => $this->elementObject($dataConfig, $arrayValue, $targetType, $name),
-                DataTypeEnum::STRING => new StringDto($this->stringValue($value, $name), $name),
-                default => throw DataMapperException::Error('Element object invalid element data type for the target ' . $name),
-            };
+            $converterAttribute = $elementDto->getConverterAttribute();
+            if (
+                $converterAttribute instanceof ConverterAttributeInterface
+                && ($dataType !== DataTypeEnum::NULL || ! $elementDto->isNullable())
+            ) {
+                $dataList[] = $this->convertValue($dataConfig, $elementDto, $converterAttribute, $arrayValue, $arrayKey);
+                continue;
+            }
+
+            if ($dataType === DataTypeEnum::UNION) {
+                [$dataType, $targetType] = $this->resolveUnionType($elementDto, $arrayValue, is_array($arrayValue), $arrayKey);
+            }
+
+            /** a value which already has the native type of the target needs no validation */
+            try {
+                $data = match ($dataType) {
+                    DataTypeEnum::NULL => new NullDto($name),
+                    DataTypeEnum::INTEGER => is_int($value) ? new IntDto($value, $name) : $this->valueDtoFactory->int($this->intValue($value, $name), $name),
+                    DataTypeEnum::FLOAT => is_float($value) ? new FloatDto($value, $name) : $this->valueDtoFactory->float($this->floatValue($value, $name), $name),
+                    DataTypeEnum::BOOLEAN => is_bool($value) ? new BoolDto($value, $name) : $this->valueDtoFactory->bool($this->boolValue($value, $name), $name),
+                    DataTypeEnum::ARRAY => $this->elementArray($dataConfig, (array) $arrayValue, $targetType, $name),
+                    /** @phpstan-ignore-next-line argument.type */
+                    DataTypeEnum::OBJECT => $this->elementObject($dataConfig, $arrayValue, $targetType, $name),
+                    DataTypeEnum::STRING => new StringDto(is_string($value) ? $value : $this->stringValue($value, $name), $name),
+                    default => throw DataMapperException::error('Element object invalid element data type for the target ' . $name),
+                };
+            } catch (DataMapperException $dataMapperException) {
+                throw $dataMapperException->prependPath($arrayKey);
+            }
 
             if ($data === null) {
                 continue;
@@ -168,18 +197,77 @@ final class ArraySourceData extends AbstractSourceData
     }
 
     /**
-     * @return T|T[]
+     * @return T
      * @throws DataMapperException|ReflectionException
      */
-    public function resolve(?SourceTypeEnum $sourceTypeEnum = null): object|array
+    #[Override]
+    public function resolve(?SourceTypeEnum $sourceTypeEnum = null): object
     {
         $dtoObjectResolver = new DtoObjectResolver();
         $sourceTypeEnum ??= self::SOURCE_TYPE;
+        $array = $this->rootElement($sourceTypeEnum);
 
+        /** @phpstan-ignore argument.type */
+        $object = $this->resolveObject($dtoObjectResolver, $array);
+        if ($object instanceof $this->objectOrClass) {
+            /** @var T $object */
+            return $object;
+        }
+
+        if ($this->forceInstance) {
+            $object = $dtoObjectResolver->createInstance($this->dataConfig, new ObjectDto($this->objectOrClass, []));
+            if ($object instanceof $this->objectOrClass) {
+                /** @var T $object */
+                return $object;
+            }
+        }
+
+        throw DataMapperException::error(sprintf('Invalid object from %sResolver, could not create an instance of %s', $sourceTypeEnum->value, $this->className()));
+    }
+
+    /**
+     * @return array<int|string, T>
+     * @throws DataMapperException|ReflectionException
+     */
+    #[Override]
+    public function resolveList(?SourceTypeEnum $sourceTypeEnum = null): array
+    {
+        $dtoObjectResolver = new DtoObjectResolver();
+        $sourceTypeEnum ??= self::SOURCE_TYPE;
+        $array = $this->rootElement($sourceTypeEnum);
+
+        $objects = [];
+        foreach ($array as $key => $child) {
+            try {
+                $object = is_array($child)
+                    /** @phpstan-ignore argument.type */
+                    ? $this->resolveObject($dtoObjectResolver, $child)
+                    : null;
+            } catch (DataMapperException $dataMapperException) {
+                throw $dataMapperException->prependPath($key);
+            }
+
+            if (! $object instanceof $this->objectOrClass) {
+                throw DataMapperException::error(sprintf('Invalid list element "%s" from %sResolver, could not create an instance of %s', $key, $sourceTypeEnum->value, $this->className()));
+            }
+
+            $objects[$key] = $object;
+        }
+
+        /** @var array<int|string, T> $objects */
+        return $objects;
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     * @throws DataMapperException
+     */
+    private function rootElement(SourceTypeEnum $sourceTypeEnum): array
+    {
         $array = $this->source;
 
         if (! is_array($array)) {
-            throw DataMapperException::Error(sprintf('The %s source is not a %s', $sourceTypeEnum->value, $sourceTypeEnum->value));
+            throw DataMapperException::error(sprintf('The %s source is not a %s', $sourceTypeEnum->value, $sourceTypeEnum->value));
         }
 
         foreach ($this->rootElementTree as $rootElement) {
@@ -193,47 +281,11 @@ final class ArraySourceData extends AbstractSourceData
             }
 
             if (! $found && ! $this->forceInstance) {
-                throw DataMapperException::Error(sprintf('Root-Element "%s" not found in %s source data, you can use the forceInstance option to create an empty instance.', $rootElement, $sourceTypeEnum->value));
+                throw DataMapperException::error(sprintf('Root-Element "%s" not found in %s source data, you can use the forceInstance option to create an empty instance.', $rootElement, $sourceTypeEnum->value));
             }
         }
 
-        /** @phpstan-ignore argument.type */
-        $object = $this->resolveObject($dtoObjectResolver, $array);
-        if ($object instanceof $this->objectOrClass) {
-            /** @var T $object */
-            return $object;
-        }
-
-        $objects = [];
-        foreach ($array as $key => $child) {
-            if ($child === null) {
-                continue;
-            }
-
-            /** @phpstan-ignore argument.type */
-            $object = $this->resolveObject($dtoObjectResolver, $child);
-
-            if ($object instanceof $this->objectOrClass) {
-                $objects[$key] = $object;
-            }
-        }
-
-        if ($this->forceInstance && $objects === []) {
-            $object = $dtoObjectResolver->createInstance($this->dataConfig, new ObjectDto($this->objectOrClass, []));
-            if ($object instanceof $this->objectOrClass) {
-                /** @var T $object */
-                return $object;
-            }
-        }
-
-        if ($objects === []) {
-            $classString = is_string($this->objectOrClass) ? $this->objectOrClass : get_class($this->objectOrClass);
-
-            throw DataMapperException::Error(sprintf('Invalid object from %sResolver, could not create an instance of %s', $sourceTypeEnum->value, $classString));
-        }
-
-        /** @var T[] $objects */
-        return $objects;
+        return $array;
     }
 
     /**
@@ -287,7 +339,7 @@ final class ArraySourceData extends AbstractSourceData
 
     private function invalidValue(mixed $value, DataTypeEnum $dataTypeEnum, string $name): DataMapperException
     {
-        return DataMapperException::Error(
+        return DataMapperException::error(
             sprintf(
                 'Expected value of type %s for the target %s, got %s',
                 strtolower($dataTypeEnum->name),

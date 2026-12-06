@@ -1,7 +1,7 @@
 {
   "name": "wundii/data-mapper",
   "type": "library",
-  "description": "Modern and fast object mapper for PHP 8.2+. Strict types. Converts CSV, JSON, XML, YAML, NEON, arrays, and objects to PHP objects.",
+  "description": "Modern and fast object mapper for PHP 8.3+. Strict types. Converts CSV, JSON, XML, YAML, NEON, arrays, and objects to PHP objects.",
   "keywords": ["datamapper","mapper","yaml","xml","object","neon","json","csv","array", "deserialization", "deserialize"],
   "license": "MIT",
   "authors": [
@@ -11,7 +11,7 @@
     }
   ],
   "require": {
-    "php": ">=8.2",
+    "php": ">=8.3",
     "ext-json": "*",
     "ext-pcre": "*",
     "ext-reflection": "*",
@@ -23,7 +23,7 @@
     "nette/neon": "3.4.10",
     "phpstan/phpstan": "2.4.0",
     "phpstan/phpstan-strict-rules": "2.1.3",
-    "phpunit/phpunit": "11.5.58",
+    "phpunit/phpunit": "12.5.47",
     "rector/rector": "2.9.3",
     "symfony/var-dumper": "7.4.24 || 8.2.0",
     "symplify/easy-coding-standard": "13.3.25",
@@ -42,7 +42,7 @@
   },
   "config": {
     "platform": {
-      "php": "8.2.0"
+      "php": "8.3.0"
     },
     "sort-packages": true
   },

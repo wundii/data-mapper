@@ -10,7 +10,7 @@ use Attribute;
 class SourceData
 {
     public function __construct(
-        private string $target
+        private readonly string $target
     ) {
     }
 

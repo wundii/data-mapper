@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wundii\DataMapper\Dto;
 
 use Wundii\DataMapper\Enum\AttributeOriginEnum;
+use Wundii\DataMapper\Interface\ConverterAttributeInterface;
 
 final readonly class AttributeDto
 {
@@ -16,6 +17,7 @@ final readonly class AttributeDto
         private string $originName,
         private string $classString,
         private array $arguments = [],
+        private ?ConverterAttributeInterface $converterAttribute = null,
     ) {
     }
 
@@ -40,5 +42,10 @@ final readonly class AttributeDto
     public function getArguments(): array
     {
         return $this->arguments;
+    }
+
+    public function getConverterAttribute(): ?ConverterAttributeInterface
+    {
+        return $this->converterAttribute;
     }
 }

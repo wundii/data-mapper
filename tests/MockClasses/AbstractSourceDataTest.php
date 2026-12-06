@@ -21,4 +21,9 @@ class AbstractSourceDataTest extends AbstractSourceData
     {
         return new \stdClass();
     }
+
+    public function resolveList(): array
+    {
+        return [];
+    }
 }

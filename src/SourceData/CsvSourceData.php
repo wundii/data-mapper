@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Wundii\DataMapper\SourceData;
 
+use Override;
 use ReflectionException;
 use SplFileObject;
 use Wundii\DataMapper\Dto\CsvDto;
@@ -27,20 +28,40 @@ final class CsvSourceData extends AbstractSourceData
     }
 
     /**
-     * @return T|T[]
+     * @return T
+     * @throws DataMapperException
+     */
+    #[Override]
+    public function resolve(): object
+    {
+        throw DataMapperException::error(sprintf('The %s source can only be mapped as a list, use DataMapper::list()', self::SOURCE_TYPE->value));
+    }
+
+    /**
+     * @return array<int|string, T>
      * @throws DataMapperException|ReflectionException
      */
-    public function resolve(): object|array
+    #[Override]
+    public function resolveList(): array
+    {
+        return $this->arraySourceData()->resolveList(self::SOURCE_TYPE);
+    }
+
+    /**
+     * @return ArraySourceData<T>
+     * @throws DataMapperException
+     */
+    private function arraySourceData(): ArraySourceData
     {
         $sourceTypeEnum = self::SOURCE_TYPE;
         $isContent = false;
 
         if (! $this->source instanceof CsvDto) {
-            throw DataMapperException::Error(sprintf('The %s source is not from type CsvDto', $sourceTypeEnum->value));
+            throw DataMapperException::error(sprintf('The %s source is not from type CsvDto', $sourceTypeEnum->value));
         }
 
         if ($this->source->getHeaderLine() >= $this->source->getFirstLine()) {
-            throw DataMapperException::Error(
+            throw DataMapperException::error(
                 sprintf(
                     'The header line (%d) must be before the first data line (%d) in %s source.',
                     $this->source->getHeaderLine(),
@@ -56,7 +77,7 @@ final class CsvSourceData extends AbstractSourceData
             $tempPath = tempnam(sys_get_temp_dir(), 'CSV_');
 
             if ($tempPath === false || file_put_contents($tempPath, $source) === false) {
-                throw DataMapperException::Error(sprintf('The file "%s" could not be written', $source));
+                throw DataMapperException::error(sprintf('The file "%s" could not be written', $source));
             }
 
             $source = $tempPath;
@@ -64,7 +85,7 @@ final class CsvSourceData extends AbstractSourceData
 
         try {
             if (! file_exists($source)) {
-                throw DataMapperException::Error(sprintf('The file "%s" could not be read', $source));
+                throw DataMapperException::error(sprintf('The file "%s" could not be read', $source));
             }
 
             $csv = new SplFileObject($source);
@@ -108,14 +129,12 @@ final class CsvSourceData extends AbstractSourceData
             }
         }
 
-        $arraySourceData = new ArraySourceData(
+        return new ArraySourceData(
             $this->dataConfig,
             $csvArray,
             $this->objectOrClass,
             $this->rootElementTree,
             $this->forceInstance,
         );
-
-        return $arraySourceData->resolve(self::SOURCE_TYPE);
     }
 }

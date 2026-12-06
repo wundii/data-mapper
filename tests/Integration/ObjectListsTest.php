@@ -27,6 +27,7 @@ class ObjectListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->object($array, TypeString::class);
 
         $expected = [
@@ -46,6 +47,7 @@ class ObjectListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->object($array, TypeString::class);
 
         $expected = [
@@ -65,6 +67,7 @@ class ObjectListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->object($array, TypeString::class);
 
         $expected = [

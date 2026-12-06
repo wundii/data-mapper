@@ -23,6 +23,7 @@ class YamlListsTest extends TestCase
         $file = __DIR__ . '/YamlFiles/ListStrings01.yaml';
 
         $return = $this->dataMapper()
+            ->list()
             ->yaml(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -39,6 +40,7 @@ class YamlListsTest extends TestCase
         $file = __DIR__ . '/YamlFiles/ListStrings02.yaml';
 
         $return = $this->dataMapper()
+            ->list()
             ->yaml(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -55,6 +57,7 @@ class YamlListsTest extends TestCase
         $file = __DIR__ . '/YamlFiles/ListStrings03.yaml';
 
         $return = $this->dataMapper()
+            ->list()
             ->yaml(file_get_contents($file), TypeString::class);
 
         $expected = [

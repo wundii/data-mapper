@@ -27,6 +27,7 @@ class CsvTest extends TestCase
             "Weyland-Yutani\n";
 
         $return = $this->dataMapper()
+            ->list()
             ->csv($csv, TypeString::class);
 
         $expected = [
@@ -47,6 +48,7 @@ class CsvTest extends TestCase
         file_put_contents($tempPath, $csv);
 
         $return = $this->dataMapper()
+            ->list()
             ->csv($tempPath, TypeString::class);
 
         $expected = [
@@ -69,6 +71,7 @@ class CsvTest extends TestCase
             "Weyland-Yutani\n";
 
         $return = $this->dataMapper()
+            ->list()
             ->csv(
                 $csv,
                 TypeString::class,
@@ -93,6 +96,7 @@ class CsvTest extends TestCase
             "Weyland-Yutani\n";
 
         $return = $this->dataMapper()
+            ->list()
             ->csv(
                 $csv,
                 TypeString::class,
@@ -114,7 +118,7 @@ class CsvTest extends TestCase
             "1000,Nostromo\n" .
             "1001,Weyland-Yutani\n";
 
-        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             $csv,
             BaseMix::class,
         );
@@ -134,7 +138,7 @@ class CsvTest extends TestCase
             "1000;Nostromo\n" .
             "1001;Weyland-Yutani\n";
 
-        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             $csv,
             BaseMix::class,
             separator: ';',
@@ -155,7 +159,7 @@ class CsvTest extends TestCase
             "1000,\"Nostromo\"\n" .
             "1001,\"Weyland-Yutani\"\n";
 
-        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             $csv,
             BaseMix::class,
         );
@@ -175,7 +179,7 @@ class CsvTest extends TestCase
             "1000,'Nostromo'\n" .
             "1001,'Weyland-Yutani'\n";
 
-        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             $csv,
             BaseMix::class,
             enclosure: "'",
@@ -196,7 +200,7 @@ class CsvTest extends TestCase
             "Nostromo,1000\n" .
             "Weyland-Yutani,1001\n";
 
-        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             $csv,
             BaseMix::class,
         );
@@ -212,13 +216,12 @@ class CsvTest extends TestCase
 
     public function testEmptyContentDoesNotReportWriteError(): void
     {
-        $this->expectException(DataMapperException::class);
-        $this->expectExceptionMessage('could not create an instance of');
-
-        $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
             '',
             BaseMix::class,
         );
+
+        $this->assertSame([], $return);
     }
 
     public function testTemporaryFileIsRemovedOnFailure(): void
@@ -226,7 +229,7 @@ class CsvTest extends TestCase
         $before = glob(sys_get_temp_dir() . '/CSV_*') ?: [];
 
         try {
-            $this->dataMapper(ApproachEnum::CONSTRUCTOR)->csv(
+            $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv(
                 '',
                 BaseMix::class,
             );

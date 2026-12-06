@@ -19,9 +19,9 @@ use Wundii\DataMapper\Enum\ApproachEnum;
 
 class XmlTypesTest extends TestCase
 {
-    public function dataMapper(): DataMapper
+    public function dataMapper(bool $strict = true): DataMapper
     {
-        $dataConfig = new DataConfig(ApproachEnum::PROPERTY);
+        $dataConfig = new DataConfig(ApproachEnum::PROPERTY, strict: $strict);
         return new DataMapper($dataConfig);
     }
 
@@ -108,7 +108,7 @@ class XmlTypesTest extends TestCase
     {
         $file = __DIR__ . '/XmlFiles/TypeInt02.xml';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->xml(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(33);

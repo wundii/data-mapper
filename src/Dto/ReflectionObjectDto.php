@@ -13,9 +13,11 @@ use Wundii\DataMapper\Interface\ElementDtoInterface;
 final class ReflectionObjectDto
 {
     /**
-     * @var array<string, ElementDtoInterface|null>
+     * @var array<string, array<int|string, ElementDtoInterface|null>>
      */
     private array $findElementDtoCache = [];
+
+    private ?int $numberOfRequiredConstructProperties = null;
 
     /**
      * @param AttributeDto[] $attributesClass
@@ -171,9 +173,13 @@ final class ReflectionObjectDto
 
     public function findElementDto(ApproachEnum $approachEnum, string $name): ?ElementDtoInterface
     {
-        $cacheKey = $approachEnum->value . ':' . $name;
-        if (array_key_exists($cacheKey, $this->findElementDtoCache)) {
-            return $this->findElementDtoCache[$cacheKey];
+        $approach = $approachEnum->value;
+        if (isset($this->findElementDtoCache[$approach][$name])) {
+            return $this->findElementDtoCache[$approach][$name];
+        }
+
+        if (array_key_exists($name, $this->findElementDtoCache[$approach] ?? [])) {
+            return null;
         }
 
         $elementDto = match ($approachEnum) {
@@ -190,7 +196,7 @@ final class ReflectionObjectDto
                     $attribute->getClassString() === TargetData::class
                     && $attribute->getArguments()['alias'] === $name
                 ) {
-                    return $this->cacheElementDto($cacheKey, $propertyDto);
+                    return $this->findElementDtoCache[$approach][$name] = $propertyDto;
                 }
             }
 
@@ -198,33 +204,24 @@ final class ReflectionObjectDto
                 $approachEnum === ApproachEnum::SETTER
                 && strcasecmp(substr($propertyName, 3), $name) === 0
             ) {
-                return $this->cacheElementDto($cacheKey, $propertyDto);
+                return $this->findElementDtoCache[$approach][$name] = $propertyDto;
             }
 
             if (strcasecmp($propertyName, $name) === 0) {
-                return $this->cacheElementDto($cacheKey, $propertyDto);
+                return $this->findElementDtoCache[$approach][$name] = $propertyDto;
             }
         }
 
-        $this->findElementDtoCache[$cacheKey] = null;
+        $this->findElementDtoCache[$approach][$name] = null;
 
         return null;
     }
 
     public function getNumberOfRequiredConstructProperties(): int
     {
-        $defaultAvailable = array_filter(
+        return $this->numberOfRequiredConstructProperties ??= count(array_filter(
             $this->propertiesConst,
             static fn (PropertyDto $propertyDto): bool => ! $propertyDto->isDefaultValueAvailable(),
-        );
-
-        return count($defaultAvailable);
-    }
-
-    private function cacheElementDto(
-        string $key,
-        ElementDtoInterface $elementDto,
-    ): ElementDtoInterface {
-        return $this->findElementDtoCache[$key] = $elementDto;
+        ));
     }
 }

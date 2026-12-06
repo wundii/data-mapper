@@ -8,7 +8,8 @@ use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionProperty;
-use stdClass;
+use Throwable;
+use Wundii\DataMapper\Dto\ReflectionObjectDto;
 use Wundii\DataMapper\Enum\AccessibleEnum;
 use Wundii\DataMapper\Enum\ApproachEnum;
 use Wundii\DataMapper\Exception\DataMapperException;
@@ -21,6 +22,18 @@ use Wundii\DataMapper\Parser\ReflectionClassParser;
 
 final class DtoObjectResolver
 {
+    /**
+     * @var array<class-string, array<string, true>>
+     */
+    private static array $readOnlyCache = [];
+
+    /**
+     * @var array<string, array{0: ReflectionClass<object>, 1: ReflectionObjectDto}>
+     */
+    private array $classMetadataCache = [];
+
+    private ?DtoArrayResolver $dtoArrayResolver = null;
+
     /**
      * @param mixed[] $parameters
      * @throws DataMapperException|ReflectionException
@@ -40,23 +53,7 @@ final class DtoObjectResolver
 
         if ($directValue) {
             if (enum_exists($object)) {
-                if (! method_exists($object, 'from')) {
-                    throw DataMapperException::Error('Enum class must have a from method: ' . $object);
-                }
-
-                /**
-                 * $reflectionEnum = new ReflectionEnum(Enum::class);
-                 * (string) $reflectionEnum->getBackingType();
-                 */
-                $parameters = array_map(static fn (mixed $value): mixed => is_numeric($value) ? (int) $value : $value, array_values($parameters));
-
-                $newInstance = $object::from(...$parameters);
-
-                if (! $newInstance instanceof $object) {
-                    throw DataMapperException::Error('Enum is not an instance of ' . $object);
-                }
-
-                return $newInstance;
+                return (new EnumResolver())->resolve($object, array_values($parameters)[0] ?? null);
             }
 
             $approach = ApproachEnum::CONSTRUCTOR;
@@ -67,87 +64,50 @@ final class DtoObjectResolver
             default => [],
         };
 
-        /**
-         * @todo template T of object by $objectDto->getObject();
-         * after that, remove the following if statement
-         */
-        if (! class_exists($object)) {
-            throw DataMapperException::Error('Class does not exist: ' . $object);
-        }
-
-        $reflectionClassParser = new ReflectionClassParser();
-        $reflectionClass = $reflectionClassParser->reflectionClassCache($object);
-        $reflectionObjectDto = $reflectionClassParser->parse($object);
+        [$reflectionClass, $reflectionObjectDto] = $this->classMetadataCache[$object] ?? $this->classMetadata($object);
         $requiredParams = $reflectionObjectDto->getNumberOfRequiredConstructProperties();
 
         if ($approach === ApproachEnum::CONSTRUCTOR) {
-            $newInstance = $reflectionClass->newInstanceWithoutConstructor();
-            $propertyWasSetByName = false;
-            $sortedParameters = [];
-
-            if ($reflectionObjectDto->getPropertiesConst() === []) {
-                return new $object(...array_values($parameters));
+            /**
+             * a direct value (e.g. for DateTime) has the name of the target and not of the constructor parameter,
+             * a list of parameters is passed on in the given order
+             */
+            if (
+                $directValue
+                || $reflectionObjectDto->getPropertiesConst() === []
+                || ($parameters !== [] && array_is_list($parameters))
+            ) {
+                return $this->newInstance($reflectionClass->getName(), array_values($parameters));
             }
 
-            /**
-             * first level, check how many properties can I set
-             */
-            $constructorParameters = $requiredParams === 0 || $parameters === []
-                ? []
-                : $reflectionObjectDto->getPropertiesConst();
+            $arguments = [];
+            $missing = [];
 
-            /**
-             * second level, to set the values via the properties if level one has released the $parameters
-             */
-            foreach ($constructorParameters as $constructorParameter) {
-                if (
-                    ! array_key_exists($constructorParameter->getName(), $parameters)
-                    && ! $constructorParameter->isDefaultValueAvailable()
-                ) {
+            foreach ($reflectionObjectDto->getPropertiesConst() as $constructorParameter) {
+                $name = $constructorParameter->getName();
+
+                if (array_key_exists($name, $parameters)) {
+                    $arguments[$name] = $parameters[$name];
                     continue;
                 }
 
-                $parameterValue = $parameters[$constructorParameter->getName()] ?? $constructorParameter->getDefaultValue();
-                $sortedParameters[$constructorParameter->getName()] = $parameterValue;
-
-                $propertyName = $constructorParameter->getName();
-                $currentClass = $reflectionClass;
-
-                if (! $currentClass->hasProperty($propertyName)) {
-                    $parentClass = $currentClass->getParentClass();
-                    if ($parentClass instanceof ReflectionClass) {
-                        $currentClass = $parentClass;
-                    }
-                }
-
-                if (! $currentClass->hasProperty($propertyName)) {
+                if ($constructorParameter->isDefaultValueAvailable()) {
                     continue;
                 }
 
-                $propertyWasSetByName = true;
+                if ($constructorParameter->isNullable()) {
+                    $arguments[$name] = null;
+                    continue;
+                }
 
-                $property = $currentClass->getProperty($propertyName);
-                $property->setValue($newInstance, $parameterValue);
+                $missing[] = $name;
             }
 
-            if ($propertyWasSetByName) {
-                return $newInstance;
+            if ($missing !== []) {
+                throw DataMapperException::error(sprintf('Missing required constructor parameter(s) %s for %s', implode(', ', $missing), $object));
             }
 
-            if ($sortedParameters !== []) {
-                $parameters = $sortedParameters;
-            }
-
-            /**
-             * third level, to set the values via the constructor parameters
-             * if more parameters are required than passed, then a standard object is returned to indicate that no object could be created
-             * a exception is not thrown, because the source data could be a list of objects
-             */
-            if ($requiredParams > count($parameters)) {
-                return new stdClass();
-            }
-
-            return new $object(...array_values($parameters));
+            return $this->newInstance($reflectionClass->getName(), $arguments);
         }
 
         if ($requiredParams === 0) {
@@ -196,14 +156,11 @@ final class DtoObjectResolver
         DataConfigInterface $dataConfig,
         TypeDtoInterface $typeDto,
     ): mixed {
-        $dtoArrayResolver = new DtoArrayResolver();
-        $dtoValueResolver = new DtoValueResolver();
-
         return match (true) {
-            $typeDto instanceof ArrayDtoInterface => $dtoArrayResolver->resolve($dataConfig, $typeDto),
+            $typeDto instanceof ArrayDtoInterface => ($this->dtoArrayResolver ??= new DtoArrayResolver($this))->resolve($dataConfig, $typeDto),
             $typeDto instanceof ObjectDtoInterface => $this->resolve($dataConfig, $typeDto),
-            $typeDto instanceof ValueDtoInterface => $dtoValueResolver->resolve($typeDto),
-            default => throw DataMapperException::Error('TypeDtoInterface not implemented: ' . $typeDto::class),
+            $typeDto instanceof ValueDtoInterface => $typeDto->getValue(),
+            default => throw DataMapperException::error('TypeDtoInterface not implemented: ' . $typeDto::class),
         };
     }
 
@@ -235,7 +192,7 @@ final class DtoObjectResolver
         bool $resolveValues = true,
     ): object {
         if ($dataConfig->getApproach() === ApproachEnum::CONSTRUCTOR && is_object($objectDto->getObject())) {
-            throw DataMapperException::Error('You can not use constructor approach with an object');
+            throw DataMapperException::error('You can not use constructor approach with an object');
         }
 
         $parameters = [];
@@ -248,10 +205,14 @@ final class DtoObjectResolver
         if ($resolveValues) {
             foreach ($objectDto->getValue() as $typeDto) {
                 if ($typeDto->getDestination() === null) {
-                    throw DataMapperException::Error('Destination is not declared');
+                    throw DataMapperException::error('Destination is not declared');
                 }
 
-                $parameters[$typeDto->getDestination()] = $this->matchValue($dataConfig, $typeDto);
+                try {
+                    $parameters[$typeDto->getDestination()] = $this->matchValue($dataConfig, $typeDto);
+                } catch (DataMapperException $dataMapperException) {
+                    throw $dataMapperException->prependPath($typeDto->getDestination());
+                }
             }
         }
 
@@ -267,12 +228,14 @@ final class DtoObjectResolver
     ): ?object {
         $setValues = $objectDto->directValue();
         $instance = $this->constructor($dataConfig, $objectDto, $objectDto->directValue());
+        $isPrivate = $dataConfig->getAccessible() === AccessibleEnum::PRIVATE;
+        $readOnlyProperties = self::$readOnlyCache[$instance::class] ?? $this->readOnlyProperties($instance);
 
         foreach ($objectDto->getValue() as $typeDto) {
             $destination = $typeDto->getDestination();
 
             if ($destination === null) {
-                throw DataMapperException::Error('Destination is not declared');
+                throw DataMapperException::error('Destination is not declared');
             }
 
             if (! property_exists($instance, $destination)) {
@@ -280,15 +243,23 @@ final class DtoObjectResolver
             }
 
             $setValues = true;
-            $value = $this->matchValue($dataConfig, $typeDto);
 
-            if ($dataConfig->getAccessible() === AccessibleEnum::PRIVATE) {
-                $reflectionProperty = new ReflectionProperty($instance, $destination);
-                $reflectionProperty->setValue($instance, $value);
-                continue;
+            try {
+                $value = $this->matchValue($dataConfig, $typeDto);
+
+                /** a readonly property can only be initialized from outside via reflection */
+                if ($isPrivate || isset($readOnlyProperties[$destination])) {
+                    (new ReflectionProperty($instance, $destination))->setValue($instance, $value);
+                    continue;
+                }
+
+                $instance->{$destination} = $value;
+            } catch (DataMapperException $dataMapperException) {
+                throw $dataMapperException->prependPath($destination);
+            } catch (Throwable $throwable) {
+                throw DataMapperException::fromThrowable(sprintf('Could not set the property %s::$%s', $instance::class, $destination), $throwable)
+                    ->prependPath($destination);
             }
-
-            $instance->{$destination} = $value;
         }
 
         return $setValues ? $instance : null;
@@ -303,11 +274,12 @@ final class DtoObjectResolver
     ): ?object {
         $setValues = $objectDto->directValue();
         $instance = $this->constructor($dataConfig, $objectDto, $objectDto->directValue());
+        $isPrivate = $dataConfig->getAccessible() === AccessibleEnum::PRIVATE;
 
         foreach ($objectDto->getValue() as $typeDto) {
             $destination = $typeDto->getDestination();
             if ($destination === null) {
-                throw DataMapperException::Error('Destination is not declared');
+                throw DataMapperException::error('Destination is not declared');
             }
 
             if (! method_exists($instance, $destination)) {
@@ -315,17 +287,75 @@ final class DtoObjectResolver
             }
 
             $setValues = true;
-            $value = $this->matchValue($dataConfig, $typeDto);
 
-            if ($dataConfig->getAccessible() === AccessibleEnum::PRIVATE) {
-                $reflectionMethod = new ReflectionMethod($instance, $destination);
-                $reflectionMethod->invoke($instance, $value);
-                continue;
+            try {
+                $value = $this->matchValue($dataConfig, $typeDto);
+
+                if ($isPrivate) {
+                    (new ReflectionMethod($instance, $destination))->invoke($instance, $value);
+                    continue;
+                }
+
+                $instance->{$destination}($value);
+            } catch (DataMapperException $dataMapperException) {
+                throw $dataMapperException->prependPath($destination);
+            } catch (Throwable $throwable) {
+                throw DataMapperException::fromThrowable(sprintf('Could not call the method %s::%s()', $instance::class, $destination), $throwable)
+                    ->prependPath($destination);
             }
-
-            $instance->{$destination}($value);
         }
 
         return $setValues ? $instance : null;
+    }
+
+    /**
+     * @return array{0: ReflectionClass<object>, 1: ReflectionObjectDto}
+     * @throws DataMapperException|ReflectionException
+     */
+    private function classMetadata(string $object): array
+    {
+        if (! class_exists($object)) {
+            throw DataMapperException::error('Class does not exist: ' . $object);
+        }
+
+        $reflectionClassParser = new ReflectionClassParser();
+
+        return $this->classMetadataCache[$object] = [
+            $reflectionClassParser->reflectionClassCache($object),
+            $reflectionClassParser->parse($object),
+        ];
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function readOnlyProperties(object $instance): array
+    {
+        if (isset(self::$readOnlyCache[$instance::class])) {
+            return self::$readOnlyCache[$instance::class];
+        }
+
+        $readOnlyProperties = [];
+        foreach ((new ReflectionClass($instance))->getProperties() as $reflectionProperty) {
+            if ($reflectionProperty->isReadOnly()) {
+                $readOnlyProperties[$reflectionProperty->getName()] = true;
+            }
+        }
+
+        return self::$readOnlyCache[$instance::class] = $readOnlyProperties;
+    }
+
+    /**
+     * @param class-string $object
+     * @param mixed[] $arguments
+     * @throws DataMapperException
+     */
+    private function newInstance(string $object, array $arguments): object
+    {
+        try {
+            return new $object(...$arguments);
+        } catch (Throwable $throwable) {
+            throw DataMapperException::fromThrowable('Could not create an instance of ' . $object, $throwable);
+        }
     }
 }

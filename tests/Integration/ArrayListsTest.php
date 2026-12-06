@@ -30,6 +30,7 @@ class ArrayListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->array($array, TypeString::class);
 
         $expected = [
@@ -53,6 +54,7 @@ class ArrayListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->array($array, TypeString::class);
 
         $expected = [
@@ -76,6 +78,7 @@ class ArrayListsTest extends TestCase
         ];
 
         $return = $this->dataMapper()
+            ->list()
             ->array($array, TypeString::class);
 
         $expected = [

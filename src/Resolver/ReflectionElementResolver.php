@@ -11,6 +11,7 @@ use ReflectionParameter;
 use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
+use Traversable;
 use Wundii\DataMapper\Dto\AnnotationDto;
 use Wundii\DataMapper\Dto\ElementDto;
 use Wundii\DataMapper\Enum\AccessibleEnum;
@@ -91,7 +92,7 @@ class ReflectionElementResolver
 
             if (strtolower($type) === 'self') {
                 if (is_object($objectOrClass)) {
-                    return get_class($objectOrClass);
+                    return $objectOrClass::class;
                 }
 
                 return $objectOrClass;
@@ -107,7 +108,9 @@ class ReflectionElementResolver
     public function getDataType(bool $oneType, array $targetTypes): string|DataTypeEnum
     {
         if (! $oneType) {
-            return DataTypeEnum::NULL;
+            return count($this->getUnionTypes($targetTypes)) > 1
+                ? DataTypeEnum::UNION
+                : DataTypeEnum::NULL;
         }
 
         foreach ($targetTypes as $targetType) {
@@ -136,11 +139,44 @@ class ReflectionElementResolver
     }
 
     /**
+     * @param string[] $targetTypes
+     * @return string[]
+     */
+    public function getUnionTypes(array $targetTypes): array
+    {
+        $unionTypes = [];
+
+        foreach ($targetTypes as $targetType) {
+            if (str_ends_with($targetType, '[]') || str_starts_with(strtolower($targetType), 'array<')) {
+                $unionTypes[] = DataTypeEnum::ARRAY->value;
+                continue;
+            }
+
+            $dataType = DataTypeEnum::fromString($targetType);
+
+            if ($dataType === DataTypeEnum::NULL || $dataType === DataTypeEnum::UNION) {
+                continue;
+            }
+
+            if ($dataType instanceof DataTypeEnum) {
+                $unionTypes[] = $dataType->value;
+                continue;
+            }
+
+            if (class_exists($dataType) || interface_exists($dataType) || enum_exists($dataType)) {
+                $unionTypes[] = $dataType;
+            }
+        }
+
+        return array_values(array_unique($unionTypes));
+    }
+
+    /**
      * @param string[] $types
      */
     public function isNullable(array $types): bool
     {
-        $types = array_map(static fn (string $type): string => strtolower($type), $types);
+        $types = array_map(strtolower(...), $types);
 
         return in_array('null', $types, true);
     }
@@ -155,24 +191,20 @@ class ReflectionElementResolver
         }
 
         $tmp = [];
-        $isArray = false;
         foreach ($types as $type) {
             if (strtolower($type) === 'null') {
                 continue;
             }
 
+            /** Foo[] is only a more precise description of array, so that array|Foo[] is one type */
             if (str_ends_with($type, '[]') || str_starts_with(strtolower($type), 'array<')) {
-                $isArray = true;
+                $type = 'array';
             }
 
-            $tmp[] = $type;
+            $tmp[] = strtolower($type);
         }
 
-        if ($isArray) {
-            $tmp = array_filter($tmp, fn (string $type): bool => strtolower($type) === 'array');
-        }
-
-        return count($tmp) === 1;
+        return count(array_unique($tmp)) === 1;
     }
 
     public static function accessible(ReflectionProperty|ReflectionMethod $reflection): AccessibleEnum
@@ -196,7 +228,8 @@ class ReflectionElementResolver
         $types = [];
 
         if ($type instanceof ReflectionNamedType) {
-            $types[] = $type->getName();
+            /** the mapper always creates an array for an iterable */
+            $types[] = $type->getName() === 'iterable' ? 'array' : $type->getName();
             if ($type->allowsNull() && $type->getName() !== 'null') {
                 $types[] = 'null';
             }
@@ -210,6 +243,11 @@ class ReflectionElementResolver
 
                 $types[] = $unionType->getName();
             }
+        }
+
+        /** iterable is reported as Traversable|array, the mapper always creates an array */
+        if (in_array('array', $types, true)) {
+            $types = array_values(array_filter($types, static fn (string $type): bool => $type !== Traversable::class));
         }
 
         return $types;
@@ -257,13 +295,10 @@ class ReflectionElementResolver
             $isDefaultValueAvailable,
             $defaultValue,
             $types,
+            $dataType === DataTypeEnum::UNION ? $this->getUnionTypes($targetTypes) : [],
         );
     }
 
-    /**
-     * Extracts the element type from array<T> or array<K, V> syntax.
-     * For array<K, V>, returns V (the value type).
-     */
     private function extractGenericElementType(string $type): ?string
     {
         if (! preg_match('/^array<(.+)>$/i', $type, $matches)) {
@@ -272,7 +307,6 @@ class ReflectionElementResolver
 
         $inner = trim($matches[1]);
 
-        // array<K, V> → return V
         if (str_contains($inner, ',')) {
             $parts = explode(',', $inner);
             $inner = trim(end($parts));

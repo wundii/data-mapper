@@ -67,14 +67,14 @@ abstract class AbstractReflectionParser
      */
     public function reflectionClassCache(object|string $objectOrClass): ReflectionClass
     {
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
 
         if (isset(self::$reflectionClassCache[$classString])) {
             return self::$reflectionClassCache[$classString];
         }
 
         if (! class_exists($classString)) {
-            throw DataMapperException::InvalidArgument(sprintf('The class "%s" does not exist.', $classString));
+            throw DataMapperException::invalidArgument(sprintf('The class "%s" does not exist.', $classString));
         }
 
         $reflectionClass = new ReflectionClass($classString);
@@ -89,7 +89,7 @@ abstract class AbstractReflectionParser
      */
     public function reflectionClassPropertiesCache(object|string $objectOrClass): array
     {
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
 
         if (array_key_exists($classString, self::$reflectionClassPropertiesCache)) {
             return self::$reflectionClassPropertiesCache[$classString];
@@ -118,7 +118,7 @@ abstract class AbstractReflectionParser
         ReflectionProperty|ReflectionParameter $reflectionParameter,
         ?AnnotationDto $annotationDto
     ): ElementDto {
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
 
         $key = $classString . '::' . $reflectionMethod->getName() . '::' . $reflectionParameter->getName();
 
@@ -143,7 +143,7 @@ abstract class AbstractReflectionParser
             return null;
         }
 
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
 
         if ($objectOrClass instanceof ReflectionObjectDto) {
             self::$reflectionObjectDtoCache[$classString] = $objectOrClass;
@@ -166,7 +166,7 @@ abstract class AbstractReflectionParser
             return $reflectionObjectDto;
         }
 
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
         self::$reflectionObjectDtoCache[$classString] = $reflectionObjectDto;
 
         return $reflectionObjectDto;

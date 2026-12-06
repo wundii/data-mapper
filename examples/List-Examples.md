@@ -113,12 +113,12 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->array($array, Car::class);
-$listOfCars = $dataMapper->csv($csvFileOrContent, Car::class);
-$listOfCars = $dataMapper->json($json, Car::class);
-$listOfCars = $dataMapper->neon($neon, Car::class);
-$listOfCars = $dataMapper->xml($xml, Car::class);
-$listOfCars = $dataMapper->yaml($yaml, Car::class);
+$listOfCars = $dataMapper->list()->array($array, Car::class);
+$listOfCars = $dataMapper->list()->csv($csvFileOrContent, Car::class);
+$listOfCars = $dataMapper->list()->json($json, Car::class);
+$listOfCars = $dataMapper->list()->neon($neon, Car::class);
+$listOfCars = $dataMapper->list()->xml($xml, Car::class);
+$listOfCars = $dataMapper->list()->yaml($yaml, Car::class);
 ```
 
 ### Property
@@ -146,12 +146,12 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->array($array, Car::class);
-$listOfCars = $dataMapper->csv($csvFileOrContent, Car::class);
-$listOfCars = $dataMapper->json($json, Car::class);
-$listOfCars = $dataMapper->neon($neon, Car::class);
-$listOfCars = $dataMapper->xml($xml, Car::class);
-$listOfCars = $dataMapper->yaml($yaml, Car::class);
+$listOfCars = $dataMapper->list()->array($array, Car::class);
+$listOfCars = $dataMapper->list()->csv($csvFileOrContent, Car::class);
+$listOfCars = $dataMapper->list()->json($json, Car::class);
+$listOfCars = $dataMapper->list()->neon($neon, Car::class);
+$listOfCars = $dataMapper->list()->xml($xml, Car::class);
+$listOfCars = $dataMapper->list()->yaml($yaml, Car::class);
 ```
 
 ### Setter
@@ -199,10 +199,10 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->array($array, Car::class);
-$listOfCars = $dataMapper->csv($csvFileOrContent, Car::class);
-$listOfCars = $dataMapper->json($json, Car::class);
-$listOfCars = $dataMapper->neon($neon, Car::class);
-$listOfCars = $dataMapper->xml($xml, Car::class);
-$listOfCars = $dataMapper->yaml($yaml, Car::class);
+$listOfCars = $dataMapper->list()->array($array, Car::class);
+$listOfCars = $dataMapper->list()->csv($csvFileOrContent, Car::class);
+$listOfCars = $dataMapper->list()->json($json, Car::class);
+$listOfCars = $dataMapper->list()->neon($neon, Car::class);
+$listOfCars = $dataMapper->list()->xml($xml, Car::class);
+$listOfCars = $dataMapper->list()->yaml($yaml, Car::class);
 ```

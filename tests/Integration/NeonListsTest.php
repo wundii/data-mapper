@@ -23,6 +23,7 @@ class NeonListsTest extends TestCase
         $file = __DIR__ . '/NeonFiles/ListStrings01.neon';
 
         $return = $this->dataMapper()
+            ->list()
             ->neon(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -39,6 +40,7 @@ class NeonListsTest extends TestCase
         $file = __DIR__ . '/NeonFiles/ListStrings02.neon';
 
         $return = $this->dataMapper()
+            ->list()
             ->neon(file_get_contents($file), TypeString::class);
 
         $expected = [
@@ -55,6 +57,7 @@ class NeonListsTest extends TestCase
         $file = __DIR__ . '/NeonFiles/ListStrings03.neon';
 
         $return = $this->dataMapper()
+            ->list()
             ->neon(file_get_contents($file), TypeString::class);
 
         $expected = [

@@ -8,6 +8,7 @@ use Wundii\DataMapper\Attribute\SourceData;
 use Wundii\DataMapper\Enum\AccessibleEnum;
 use Wundii\DataMapper\Enum\DataTypeEnum;
 use Wundii\DataMapper\Enum\MethodTypeEnum;
+use Wundii\DataMapper\Interface\ConverterAttributeInterface;
 use Wundii\DataMapper\Interface\ElementDtoInterface;
 
 final readonly class MethodDto implements ElementDtoInterface
@@ -16,6 +17,7 @@ final readonly class MethodDto implements ElementDtoInterface
      * @param string[] $returnTypes
      * @param ParameterDto[] $parameters
      * @param AttributeDto[] $attributes
+     * @param string[] $unionTypes
      */
     public function __construct(
         private MethodTypeEnum $methodTypeEnum,
@@ -29,7 +31,28 @@ final readonly class MethodDto implements ElementDtoInterface
         private ?AnnotationDto $annotationDto = null,
         private array $parameters = [],
         private array $attributes = [],
+        private array $unionTypes = [],
+        private ?ConverterAttributeInterface $converterAttribute = null,
     ) {
+    }
+
+    public function withValue(mixed $value): self
+    {
+        return new self(
+            $this->methodTypeEnum,
+            $this->accessibleEnum,
+            $this->name,
+            $this->dataType,
+            $this->targetType,
+            $this->nullable,
+            $value,
+            $this->returnTypes,
+            $this->annotationDto,
+            $this->parameters,
+            $this->attributes,
+            $this->unionTypes,
+            $this->converterAttribute,
+        );
     }
 
     public function getMethodTypeEnum(): MethodTypeEnum
@@ -89,6 +112,19 @@ final readonly class MethodDto implements ElementDtoInterface
     public function getDataType(): string|DataTypeEnum
     {
         return $this->dataType;
+    }
+
+    public function getConverterAttribute(): ?ConverterAttributeInterface
+    {
+        return $this->converterAttribute;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getUnionTypes(): array
+    {
+        return $this->unionTypes;
     }
 
     public function getTargetType(): ?string

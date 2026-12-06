@@ -19,9 +19,9 @@ use Wundii\DataMapper\Enum\ApproachEnum;
 
 class YamlTypesTest extends TestCase
 {
-    public function dataMapper(): DataMapper
+    public function dataMapper(bool $strict = true): DataMapper
     {
-        $dataConfig = new DataConfig(ApproachEnum::PROPERTY);
+        $dataConfig = new DataConfig(ApproachEnum::PROPERTY, strict: $strict);
         return new DataMapper($dataConfig);
     }
 
@@ -119,7 +119,7 @@ class YamlTypesTest extends TestCase
     {
         $file = __DIR__ . '/YamlFiles/TypeInt02.yaml';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->yaml(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(33);
@@ -129,7 +129,7 @@ class YamlTypesTest extends TestCase
 
         $file = __DIR__ . '/YamlFiles/TypeInt03.yaml';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->yaml(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(44);

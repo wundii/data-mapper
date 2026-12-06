@@ -21,7 +21,7 @@ class YamlApproachExtendedTest extends TestCase
         $dataConfig = new DataConfig(ApproachEnum::CONSTRUCTOR);
         $dataMapper = new DataMapper();
         $dataMapper->setDataConfig($dataConfig);
-        $return = $dataMapper->yaml(file_get_contents($file), BaseConstructor::class);
+        $return = $dataMapper->list()->yaml(file_get_contents($file), BaseConstructor::class);
 
         $expected01 = new BaseConstructor(
             222.22,

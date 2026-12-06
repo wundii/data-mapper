@@ -23,6 +23,7 @@ class XmlListsTest extends TestCase
         $file = __DIR__ . '/XmlFiles/ListStrings.xml';
 
         $return = $this->dataMapper()
+            ->list()
             ->xml(file_get_contents($file), TypeString::class);
 
         $expected = [

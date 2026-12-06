@@ -64,7 +64,7 @@ class ArrayApproachExtendedTest extends TestCase
         $dataConfig = new DataConfig(ApproachEnum::CONSTRUCTOR);
         $dataMapper = new DataMapper();
         $dataMapper->setDataConfig($dataConfig);
-        $return = $dataMapper->array($array, BaseConstructor::class);
+        $return = $dataMapper->list()->array($array, BaseConstructor::class);
 
         $expected01 = new BaseConstructor(
             222.22,

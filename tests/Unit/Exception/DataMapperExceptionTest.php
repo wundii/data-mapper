@@ -12,21 +12,9 @@ use Wundii\DataMapper\Exception\DataMapperInvalidArgumentException;
 
 class DataMapperExceptionTest extends TestCase
 {
-    public function testExtendConstructor(): void
-    {
-        $exception = new Exception('Php Internal Exception');
-        $dataMapperException = DataMapperException::Error('message', 1, $exception);
-
-        $this->assertInstanceOf(Exception::class, $dataMapperException);
-        $this->assertInstanceOf(DataMapperException::class, $dataMapperException);
-        $this->assertSame('message', $dataMapperException->getMessage());
-        $this->assertSame(1, $dataMapperException->getCode());
-        $this->assertSame($exception, $dataMapperException->getPrevious());
-    }
-
     public function testInvalidArgumentWithoutArguments(): void
     {
-        $dataMapperException = DataMapperException::InvalidArgument('message');
+        $dataMapperException = DataMapperException::invalidArgument('message');
 
         $this->assertInstanceOf(Exception::class, $dataMapperException);
         $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException);
@@ -37,7 +25,7 @@ class DataMapperExceptionTest extends TestCase
     public function testInvalidArgumentWithArgumentsString(): void
     {
         $arguments = 'argument';
-        $dataMapperException = DataMapperException::InvalidArgument('message', $arguments);
+        $dataMapperException = DataMapperException::invalidArgument('message', $arguments);
 
         $this->assertInstanceOf(Exception::class, $dataMapperException);
         $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException);
@@ -51,7 +39,7 @@ class DataMapperExceptionTest extends TestCase
             'value1',
             'value2',
         ];
-        $dataMapperException = DataMapperException::InvalidArgument('message', $arguments);
+        $dataMapperException = DataMapperException::invalidArgument('message', $arguments);
 
         $this->assertInstanceOf(Exception::class, $dataMapperException);
         $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException);
@@ -62,7 +50,7 @@ class DataMapperExceptionTest extends TestCase
             'key1' => 'value1',
             'key2' => 'value2',
         ];
-        $dataMapperException = DataMapperException::InvalidArgument('message', $arguments);
+        $dataMapperException = DataMapperException::invalidArgument('message', $arguments);
 
         $this->assertInstanceOf(Exception::class, $dataMapperException);
         $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException);

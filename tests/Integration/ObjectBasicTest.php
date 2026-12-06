@@ -26,7 +26,7 @@ class ObjectBasicTest extends TestCase
     {
         $dataMapper = new DataMapper();
         $this->expectException(DataMapperException::class);
-        $this->expectExceptionMessage('The Object source is not a array or object');
+        $this->expectExceptionMessage('The Object source is not an object');
         $dataMapper->map(SourceTypeEnum::OBJECT, 'string', BaseSetter::class);
     }
 

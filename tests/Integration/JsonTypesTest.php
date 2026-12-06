@@ -19,9 +19,9 @@ use Wundii\DataMapper\Enum\ApproachEnum;
 
 class JsonTypesTest extends TestCase
 {
-    public function dataMapper(): DataMapper
+    public function dataMapper(bool $strict = true): DataMapper
     {
-        $dataConfig = new DataConfig(ApproachEnum::PROPERTY);
+        $dataConfig = new DataConfig(ApproachEnum::PROPERTY, strict: $strict);
         return new DataMapper($dataConfig);
     }
 
@@ -119,7 +119,7 @@ class JsonTypesTest extends TestCase
     {
         $file = __DIR__ . '/JsonFiles/TypeInt02.json';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->json(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(33);
@@ -129,7 +129,7 @@ class JsonTypesTest extends TestCase
 
         $file = __DIR__ . '/JsonFiles/TypeInt03.json';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->json(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(44);

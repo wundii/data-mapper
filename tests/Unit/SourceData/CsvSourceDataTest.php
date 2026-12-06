@@ -29,7 +29,7 @@ class CsvSourceDataTest extends TestCase
         $this->expectExceptionMessage('The ' . SourceTypeEnum::CSV->value . ' source is not from type CsvDto');
 
         $csvSourceData = $this->getCsvSourceData();
-        $csvSourceData->resolve();
+        $csvSourceData->resolveList();
     }
 
     public function testWrongHeaderLineGreaterFirstLine(): void
@@ -47,7 +47,7 @@ class CsvSourceDataTest extends TestCase
         );
 
         $csvSourceData = $this->getCsvSourceData($csvDto);
-        $csvSourceData->resolve();
+        $csvSourceData->resolveList();
     }
 
     public function testIsFileTrue(): void

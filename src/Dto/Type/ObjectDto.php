@@ -20,14 +20,14 @@ final readonly class ObjectDto implements ObjectDtoInterface
         private bool $directValue = false,
     ) {
         if (! is_object($object) && ! class_exists($object) && ! interface_exists($object)) {
-            throw DataMapperException::InvalidArgument(sprintf('object %s does not exist', $object));
+            throw DataMapperException::invalidArgument(sprintf('object %s does not exist', $object));
         }
     }
 
     public function __toString(): string
     {
         if (is_object($this->object)) {
-            return get_class($this->object);
+            return $this->object::class;
         }
 
         return $this->object;

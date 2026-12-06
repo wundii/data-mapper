@@ -183,7 +183,7 @@ class ReflectionElementResolverTest extends TestCase
     {
         $ReflectionElementParser = new ReflectionElementResolver();
 
-        $reflector = $this->createMock(ReflectionIntersectionType::class);
+        $reflector = $this->createStub(ReflectionIntersectionType::class);
 
         $this->assertSame([], $ReflectionElementParser->types(null));
         $this->assertSame([], $ReflectionElementParser->types($reflector));
@@ -196,7 +196,7 @@ class ReflectionElementResolverTest extends TestCase
     {
         $ReflectionElementParser = new ReflectionElementResolver();
 
-        $reflector = $this->createMock(ReflectionNamedType::class);
+        $reflector = $this->createStub(ReflectionNamedType::class);
         $reflector->method('getName')
             ->willReturn('string');
         $reflector->method('allowsNull')
@@ -204,7 +204,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(['string'], $ReflectionElementParser->types($reflector));
 
-        $reflector = $this->createMock(ReflectionNamedType::class);
+        $reflector = $this->createStub(ReflectionNamedType::class);
         $reflector->method('getName')
             ->willReturn('string');
         $reflector->method('allowsNull')
@@ -212,7 +212,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(['string', 'null'], $ReflectionElementParser->types($reflector));
 
-        $reflector = $this->createMock(ReflectionNamedType::class);
+        $reflector = $this->createStub(ReflectionNamedType::class);
         $reflector->method('getName')
             ->willReturn('null');
         $reflector->method('allowsNull')
@@ -226,15 +226,15 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testTypesReflectionUnionType(): void
     {
-        $reflector01 = $this->createMock(ReflectionNamedType::class);
+        $reflector01 = $this->createStub(ReflectionNamedType::class);
         $reflector01->method('getName')
             ->willReturn('float');
 
-        $reflector02 = $this->createMock(ReflectionNamedType::class);
+        $reflector02 = $this->createStub(ReflectionNamedType::class);
         $reflector02->method('getName')
             ->willReturn('string');
 
-        $reflector03 = $this->createMock(ReflectionNamedType::class);
+        $reflector03 = $this->createStub(ReflectionNamedType::class);
         $reflector03->method('getName')
             ->willReturn('null');
 
@@ -246,7 +246,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $ReflectionElementParser = new ReflectionElementResolver();
 
-        $reflector = $this->createMock(ReflectionUnionType::class);
+        $reflector = $this->createStub(ReflectionUnionType::class);
         $reflector->method('getTypes')
             ->willReturn($types);
 
@@ -258,7 +258,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function getMockMethod(string $accessible = 'isPublic'): ReflectionMethod
     {
-        $mockMethod = $this->createMock(ReflectionMethod::class);
+        $mockMethod = $this->createStub(ReflectionMethod::class);
         $mockMethod->method($accessible)
             ->willReturn(true);
         return $mockMethod;
@@ -275,7 +275,7 @@ class ReflectionElementResolverTest extends TestCase
         }
 
         if (count($types) === 1) {
-            $mockType = $this->createMock(ReflectionNamedType::class);
+            $mockType = $this->createStub(ReflectionNamedType::class);
             $mockType->method('getName')
                 ->willReturn($types[0]);
             $mockType->method('allowsNull')
@@ -285,7 +285,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $mockTypes = [];
         foreach ($types as $type) {
-            $mockType = $this->createMock(ReflectionNamedType::class);
+            $mockType = $this->createStub(ReflectionNamedType::class);
             $mockType->method('getName')
                 ->willReturn($type);
             $mockType->method('allowsNull')
@@ -293,7 +293,7 @@ class ReflectionElementResolverTest extends TestCase
             $mockTypes[] = $mockType;
         }
 
-        $mockUnionType = $this->createMock(ReflectionUnionType::class);
+        $mockUnionType = $this->createStub(ReflectionUnionType::class);
         $mockUnionType->method('getTypes')
             ->willReturn($mockTypes);
         return $mockUnionType;
@@ -305,7 +305,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testTargetTypeNull(): void
     {
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -322,7 +322,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertNull($property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('findMeIfYouCan');
         $mockParameter->method('getType')
@@ -346,7 +346,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testTargetTypeExists(): void
     {
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -363,7 +363,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('MockClasses\ItemConstructor', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -380,7 +380,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('DateTimeInterface', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -397,7 +397,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('MockClasses\ItemConstructor', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -414,7 +414,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('DateTimeInterface', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -431,7 +431,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('MockClasses\ItemConstructor', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -448,7 +448,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame('string', $property->getTargetType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -472,7 +472,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testGetTypeNull(): void
     {
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -489,7 +489,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::NULL, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -504,9 +504,10 @@ class ReflectionElementResolverTest extends TestCase
             $this->annotationEmpty(),
         );
 
-        $this->assertSame(DataTypeEnum::NULL, $property->getDataType());
+        $this->assertSame(DataTypeEnum::UNION, $property->getDataType());
+        $this->assertSame(['string', 'bool'], $property->getUnionTypes());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -521,7 +522,8 @@ class ReflectionElementResolverTest extends TestCase
             $this->annotationEmpty(),
         );
 
-        $this->assertSame(DataTypeEnum::NULL, $property->getDataType());
+        $this->assertSame(DataTypeEnum::UNION, $property->getDataType());
+        $this->assertSame(['array', 'MockClasses\ItemConstructor'], $property->getUnionTypes());
     }
 
     /**
@@ -530,7 +532,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testIsNullable(): void
     {
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -547,7 +549,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertFalse($property->isNullable());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -564,7 +566,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertTrue($property->isNullable());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -588,7 +590,7 @@ class ReflectionElementResolverTest extends TestCase
      */
     public function testGetType(): void
     {
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -605,7 +607,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::STRING, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -622,7 +624,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::ARRAY, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -639,7 +641,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::STRING, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -656,7 +658,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::STRING, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')
@@ -673,7 +675,7 @@ class ReflectionElementResolverTest extends TestCase
 
         $this->assertSame(DataTypeEnum::OBJECT, $property->getDataType());
 
-        $mockParameter = $this->createMock(ReflectionParameter::class);
+        $mockParameter = $this->createStub(ReflectionParameter::class);
         $mockParameter->method('getName')
             ->willReturn('name');
         $mockParameter->method('getType')

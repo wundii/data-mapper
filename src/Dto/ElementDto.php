@@ -11,6 +11,7 @@ final readonly class ElementDto
 {
     /**
      * @param string[] $types
+     * @param string[] $unionTypes
      */
     public function __construct(
         private string $name,
@@ -21,6 +22,7 @@ final readonly class ElementDto
         private bool $isDefaultValueAvailable = false,
         private mixed $defaultValue = null,
         private array $types = [],
+        private array $unionTypes = [],
     ) {
     }
 
@@ -32,6 +34,14 @@ final readonly class ElementDto
     public function getDataType(): string|DataTypeEnum
     {
         return $this->dataType;
+    }
+
+    /**
+     * @return string[]
+     */
+    public function getUnionTypes(): array
+    {
+        return $this->unionTypes;
     }
 
     public function getTargetType(): ?string

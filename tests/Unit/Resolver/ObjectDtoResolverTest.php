@@ -8,7 +8,6 @@ use Exception;
 use MockClasses\ItemConstructor;
 use MockClasses\RootProperties;
 use MockClasses\RootSetters;
-use MockClasses\TestEnum;
 use MockClasses\TestStringEnum;
 use MockClasses\TypeDto;
 use PHPUnit\Framework\TestCase;
@@ -87,7 +86,7 @@ class ObjectDtoResolverTest extends TestCase
     public function testCreateInstanceEnumException(): void
     {
         $this->expectException(Exception::class);
-        $this->expectExceptionMessage('Enum class must have a from method: ' . TestEnum::class);
+        $this->expectExceptionMessage("Invalid value 'two' for the enum MockClasses\TestEnum, allowed values: ONE, TWO, THREE");
 
         $dataConfig = new DataConfig(approachEnum: ApproachEnum::PROPERTY);
         $typeDto = new ObjectDto(

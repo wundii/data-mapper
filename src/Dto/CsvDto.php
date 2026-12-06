@@ -6,15 +6,15 @@ namespace Wundii\DataMapper\Dto;
 
 final readonly class CsvDto
 {
-    public const DEFAULT_SEPARATOR = ',';
+    public const string DEFAULT_SEPARATOR = ',';
 
-    public const DEFAULT_ENCLOSURE = '"';
+    public const string DEFAULT_ENCLOSURE = '"';
 
-    public const DEFAULT_ESCAPE = '\\';
+    public const string DEFAULT_ESCAPE = '\\';
 
-    public const DEFAULT_HEADER_LINE = 1;
+    public const int DEFAULT_HEADER_LINE = 1;
 
-    public const DEFAULT_FIRST_LINE = 2;
+    public const int DEFAULT_FIRST_LINE = 2;
 
     public function __construct(
         private string $source,

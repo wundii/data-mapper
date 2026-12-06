@@ -11,7 +11,7 @@ use Wundii\DataMapper\Dto\UseStatementsDto;
 class ReflectionAnnotationResolver
 {
     public function __construct(
-        private ?UseStatementsDto $useStatementsDto,
+        private readonly ?UseStatementsDto $useStatementsDto,
     ) {
     }
 
@@ -55,6 +55,120 @@ class ReflectionAnnotationResolver
         return $types;
     }
 
+    /**
+     * e.g. "array<string, Foo>|null $foo description" => ["array<string, Foo>|null", "$foo description"]
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function splitTypeExpression(string $value): array
+    {
+        $value = trim($value);
+        $depth = 0;
+        $length = strlen($value);
+
+        for ($position = 0; $position < $length; ++$position) {
+            $char = $value[$position];
+
+            if (in_array($char, ['<', '(', '{', '['], true)) {
+                ++$depth;
+                continue;
+            }
+
+            if (in_array($char, ['>', ')', '}', ']'], true)) {
+                --$depth;
+                continue;
+            }
+
+            if ($depth === 0 && ctype_space($char)) {
+                return [substr($value, 0, $position), trim(substr($value, $position))];
+            }
+        }
+
+        return [$value, ''];
+    }
+
+    /**
+     * - ?Foo => null, Foo
+     * - list<Foo>, array<int, Foo>, non-empty-list<Foo>, iterable<Foo> => Foo[]
+     * - class names are completed by the use statements
+     *
+     * @return string[]
+     */
+    public function parseTypes(string $typeExpression): array
+    {
+        $types = [];
+        $current = '';
+        $depth = 0;
+
+        foreach (str_split(preg_replace('/\s+/', '', $typeExpression) ?? '') as $char) {
+            if (in_array($char, ['<', '(', '{', '['], true)) {
+                ++$depth;
+            }
+
+            if (in_array($char, ['>', ')', '}', ']'], true)) {
+                --$depth;
+            }
+
+            if ($char === '|' && $depth === 0) {
+                $types[] = $current;
+                $current = '';
+                continue;
+            }
+
+            $current .= $char;
+        }
+
+        $types[] = $current;
+        $types = array_values(array_filter($types, static fn (string $type): bool => $type !== ''));
+
+        foreach ($types as $key => $type) {
+            if (str_starts_with($type, '?')) {
+                $types[$key] = 'null';
+                $types[] = substr($type, 1);
+            }
+        }
+
+        foreach ($types as $key => $type) {
+            if (preg_match('/^(?:array|list|non-empty-array|non-empty-list|iterable)<(.+)>$/i', $type, $matches) !== 1) {
+                continue;
+            }
+
+            $elementType = $this->lastGenericArgument($matches[1]);
+            if (strtolower($elementType) === 'mixed' || preg_match('/^[\\\\\w]+$/', $elementType) !== 1) {
+                continue;
+            }
+
+            $types[$key] = $elementType . '[]';
+        }
+
+        return $this->completeClassStrings($types);
+    }
+
+    private function lastGenericArgument(string $arguments): string
+    {
+        $depth = 0;
+        $current = '';
+
+        foreach (str_split($arguments) as $char) {
+            if ($char === '<') {
+                ++$depth;
+            }
+
+            if ($char === '>') {
+                --$depth;
+            }
+
+            if ($char === ',' && $depth === 0) {
+                $current = '';
+                continue;
+            }
+
+            $current .= $char;
+        }
+
+        return $current;
+    }
+
     public function resolve(false|string $docComment): ?AnnotationDto
     {
         if ($docComment === false || $docComment === '') {
@@ -76,9 +190,6 @@ class ReflectionAnnotationResolver
         if (preg_match_all($pattern, $docComment, $matches)) {
             $parameters = [];
 
-            /**
-             * pre-process for annotation types
-             */
             foreach ($matches['name'] as $key => $name) {
                 if (strtolower($name) === 'param') {
                     $parameters[] = $matches['value'][$key];
@@ -91,14 +202,12 @@ class ReflectionAnnotationResolver
 
             foreach ($parameters as $param) {
                 /**
-                 * Split on any run of whitespace, so that aligned doc blocks like
-                 * "@param string   $name" keep their parameter name, and a "@param"
-                 * without a variable name does not run into a missing index.
+                 * The type expression ends at the first whitespace outside of generics, so that aligned
+                 * doc blocks like "@param string   $name" keep their parameter name, and a "@param"
+                 * without a variable name is ignored.
                  */
-                $parts = preg_split('/\s+/', trim($param), 3) ?: [];
-
-                $parameterType = $parts[0] ?? '';
-                $parameter = $parts[1] ?? '';
+                [$parameterType, $rest] = $this->splitTypeExpression($param);
+                $parameter = preg_split('/\s+/', $rest, 2)[0] ?? '';
 
                 if ($parameterType === '' || $parameter === '') {
                     continue;
@@ -108,33 +217,15 @@ class ReflectionAnnotationResolver
                     $parameter = substr($parameter, 1);
                 }
 
-                $parameterTypes = explode('|', $parameterType);
-
-                foreach ($parameterTypes as $key => $parameterType) {
-                    if (str_starts_with($parameterType, '?')) {
-                        $parameterTypes[$key] = 'null';
-                        $parameterTypes[] = substr($parameterType, 1);
-                    }
-                }
-
-                $parameterTypes = $this->completeClassStrings($parameterTypes);
-
                 $parameterReflections[] = new ParameterDto(
                     $parameter,
-                    $parameterTypes,
+                    $this->parseTypes($parameterType),
                 );
             }
 
             if ($variables !== []) {
-                $variables = explode('|', array_pop($variables));
-                foreach ($variables as $key => $variable) {
-                    if (str_starts_with($variable, '?')) {
-                        $variables[$key] = 'null';
-                        $variables[] = substr($variable, 1);
-                    }
-                }
-
-                $variables = $this->completeClassStrings($variables);
+                [$variableType] = $this->splitTypeExpression(array_pop($variables));
+                $variables = $this->parseTypes($variableType);
             }
         }
 

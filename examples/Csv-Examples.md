@@ -57,7 +57,7 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->csv(
+$listOfCars = $dataMapper->list()->csv(
     $csvFileOrContent, 
     Car::class, 
     separator: ',', 
@@ -93,7 +93,7 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->csv(
+$listOfCars = $dataMapper->list()->csv(
     $csvFileOrContent, 
     Car::class, 
     separator: ',', 
@@ -149,7 +149,7 @@ $dataConfig = new DataConfig(
 );
 
 $dataMapper = new DataMapper($dataConfig);
-$listOfCars = $dataMapper->csv(
+$listOfCars = $dataMapper->list()->csv(
     $csvFileOrContent, 
     Car::class, 
     separator: ',', 

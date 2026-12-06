@@ -22,6 +22,7 @@ use Wundii\DataMapper\Enum\AccessibleEnum;
 use Wundii\DataMapper\Enum\AttributeOriginEnum;
 use Wundii\DataMapper\Enum\MethodTypeEnum;
 use Wundii\DataMapper\Exception\DataMapperException;
+use Wundii\DataMapper\Interface\ConverterAttributeInterface;
 use Wundii\DataMapper\Resolver\ReflectionAnnotationResolver;
 use Wundii\DataMapper\Resolver\ReflectionElementResolver;
 
@@ -41,14 +42,19 @@ class ReflectionClassParser extends AbstractReflectionParser
     public function parse(object|string $objectOrClass, bool $takeValue = false): ReflectionObjectDto
     {
         if (! is_object($objectOrClass) && interface_exists($objectOrClass)) {
-            throw DataMapperException::InvalidArgument(sprintf('%s: interfaces are not allowed', $objectOrClass));
+            throw DataMapperException::invalidArgument(sprintf('%s: interfaces are not allowed', $objectOrClass));
         }
 
         if (! is_object($objectOrClass) && ! class_exists($objectOrClass)) {
-            throw DataMapperException::InvalidArgument(sprintf('object %s does not exist', $objectOrClass));
+            throw DataMapperException::invalidArgument(sprintf('object %s does not exist', $objectOrClass));
         }
 
-        $reflectionObjectDto = $this->reflectionObjectDtoCache($objectOrClass, $takeValue);
+        /** the structure of a class is parsed once, only the values are read per object */
+        if ($takeValue && is_object($objectOrClass)) {
+            return $this->withValues($this->parse($objectOrClass::class), $objectOrClass);
+        }
+
+        $reflectionObjectDto = $this->reflectionObjectDtoCache($objectOrClass, false);
         if ($reflectionObjectDto instanceof ReflectionObjectDto) {
             return $reflectionObjectDto;
         }
@@ -58,18 +64,14 @@ class ReflectionClassParser extends AbstractReflectionParser
 
         $reflectionClass = $this->reflectionClassCache($objectOrClass);
         $attributesClass = $this->resolveAttributes($reflectionClass, AttributeOriginEnum::TARGET_CLASS);
-        $propertiesClass = $this->resolvePropertiesClass($reflectionClass, $objectOrClass, $takeValue);
+        $propertiesClass = $this->resolvePropertiesClass($reflectionClass, $objectOrClass);
         $propertiesConst = [];
         $methodsGetClass = [];
         $methodsOthClass = [];
         $methodsSetClass = [];
 
         foreach ($reflectionClass->getMethods() as $reflectionMethod) {
-            $method = $this->resolveMethods(
-                $reflectionMethod,
-                $objectOrClass,
-                $takeValue,
-            );
+            $method = $this->resolveMethods($reflectionMethod, $objectOrClass);
 
             switch ($method->getMethodTypeEnum()) {
                 case MethodTypeEnum::GETTER:
@@ -83,11 +85,7 @@ class ReflectionClassParser extends AbstractReflectionParser
                     break;
             }
 
-            $propertiesConst += $this->resolvePropertiesConst(
-                $reflectionMethod,
-                $objectOrClass,
-                $takeValue,
-            );
+            $propertiesConst += $this->resolvePropertiesConst($reflectionMethod, $objectOrClass);
         }
 
         $reflectionObjectDto = new ReflectionObjectDto(
@@ -99,7 +97,7 @@ class ReflectionClassParser extends AbstractReflectionParser
             $methodsSetClass,
         );
 
-        return $this->setReflectionObjectDtoCache($objectOrClass, $takeValue, $reflectionObjectDto);
+        return $this->setReflectionObjectDtoCache($objectOrClass, false, $reflectionObjectDto);
     }
 
     /**
@@ -130,11 +128,16 @@ class ReflectionClassParser extends AbstractReflectionParser
                 $arguments[$property] = $argument;
             }
 
+            $instance = is_a($attribute->getName(), ConverterAttributeInterface::class, true)
+                ? $attribute->newInstance()
+                : null;
+
             $attributes[] = new AttributeDto(
                 $attributeOriginEnum,
                 $reflection->getName(),
                 $attribute->getName(),
                 $arguments,
+                $instance instanceof ConverterAttributeInterface ? $instance : null,
             );
         }
 
@@ -150,10 +153,8 @@ class ReflectionClassParser extends AbstractReflectionParser
     private function resolvePropertiesClass(
         ReflectionClass $reflectionClass,
         object|string $objectOrClass,
-        bool $takeValue,
     ): array {
         $properties = [];
-        $invokeObject = $takeValue && is_object($objectOrClass) ? $objectOrClass : null;
 
         $constructorAnnotation = null;
         if ($reflectionClass->hasMethod('__construct')) {
@@ -180,10 +181,6 @@ class ReflectionClassParser extends AbstractReflectionParser
                 $annotation,
             );
 
-            $value = $takeValue && is_object($objectOrClass)
-                ? $reflectionProperty->getValue($invokeObject)
-                : null;
-
             $properties[$reflectionProperty->getName()] = new PropertyDto(
                 $elementDto->getAccessibleEnum(),
                 $elementDto->getName(),
@@ -192,9 +189,11 @@ class ReflectionClassParser extends AbstractReflectionParser
                 $elementDto->isNullable(),
                 $elementDto->isDefaultValueAvailable(),
                 $elementDto->getDefaultValue(),
-                $value,
+                null,
                 $annotation,
                 $attributes,
+                $elementDto->getUnionTypes(),
+                $this->converterAttribute($attributes),
             );
         }
 
@@ -208,9 +207,8 @@ class ReflectionClassParser extends AbstractReflectionParser
     private function resolveMethods(
         ReflectionMethod $reflectionMethod,
         object|string $objectOrClass,
-        bool $takeValue,
     ): MethodDto {
-        $classString = is_object($objectOrClass) ? get_class($objectOrClass) : $objectOrClass;
+        $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
         $returnType = $reflectionMethod->getReturnType() ?? null;
         $returnType = match (true) {
             $returnType instanceof ReflectionNamedType => $returnType->getName(),
@@ -259,16 +257,6 @@ class ReflectionClassParser extends AbstractReflectionParser
             $methodTypEnum = MethodTypeEnum::OTHER;
         }
 
-        $value = null;
-        if (
-            $takeValue
-            && is_object($objectOrClass)
-            && strcasecmp($reflectionMethod->getName(), '__construct') !== 0
-            && $methodTypEnum === MethodTypeEnum::GETTER
-        ) {
-            $value = $reflectionMethod->invoke($objectOrClass);
-        }
-
         return new MethodDto(
             $methodTypEnum,
             ReflectionElementResolver::accessible($reflectionMethod),
@@ -276,11 +264,13 @@ class ReflectionClassParser extends AbstractReflectionParser
             $firstElementDto?->getDataType() ?? '',
             $firstElementDto?->getTargetType(),
             $firstElementDto?->isNullable() ?? false,
-            $value,
+            null,
             $firstElementDto?->getTypes() ?? [],
             $annotation,
             $parameters,
             $attributes,
+            $firstElementDto?->getUnionTypes() ?? [],
+            $this->converterAttribute($attributes),
         );
     }
 
@@ -292,7 +282,6 @@ class ReflectionClassParser extends AbstractReflectionParser
     private function resolvePropertiesConst(
         ReflectionMethod $reflectionMethod,
         object|string $objectOrClass,
-        bool $takeValue,
     ): array {
         if (strcasecmp($reflectionMethod->getName(), '__construct') !== 0) {
             return [];
@@ -311,19 +300,6 @@ class ReflectionClassParser extends AbstractReflectionParser
                 $annotation,
             );
 
-            $value = null;
-            if (
-                $takeValue
-                && $elementDto->getAccessibleEnum() === AccessibleEnum::PUBLIC
-                && is_object($objectOrClass)
-            ) {
-                $reflectionClass = $reflectionParameter->getDeclaringClass();
-                if ($reflectionClass instanceof ReflectionClass) {
-                    $reflectionProperty = $reflectionClass->getProperty($reflectionParameter->getName());
-                    $value = $reflectionProperty->getValue($objectOrClass);
-                }
-            }
-
             $properties[$reflectionParameter->getName()] = new PropertyDto(
                 $elementDto->getAccessibleEnum(),
                 $elementDto->getName(),
@@ -332,12 +308,64 @@ class ReflectionClassParser extends AbstractReflectionParser
                 $elementDto->isNullable(),
                 $elementDto->isDefaultValueAvailable(),
                 $elementDto->getDefaultValue(),
-                $value,
+                null,
                 $annotation,
                 $attributes,
+                $elementDto->getUnionTypes(),
+                $this->converterAttribute($attributes),
             );
         }
 
         return $properties;
+    }
+
+    /**
+     * @param T $object
+     * @throws DataMapperException|ReflectionException
+     */
+    private function withValues(ReflectionObjectDto $reflectionObjectDto, object $object): ReflectionObjectDto
+    {
+        $reflectionClass = $this->reflectionClassCache($object);
+        $constructorClass = $reflectionClass->getConstructor()?->getDeclaringClass();
+
+        $propertiesClass = [];
+        foreach ($reflectionObjectDto->getPropertiesClass() as $name => $propertyDto) {
+            $propertiesClass[$name] = $propertyDto->withValue($reflectionClass->getProperty($name)->getValue($object));
+        }
+
+        $propertiesConst = [];
+        foreach ($reflectionObjectDto->getPropertiesConst() as $name => $propertyDto) {
+            $propertiesConst[$name] = $constructorClass instanceof ReflectionClass && $propertyDto->getAccessibleEnum() === AccessibleEnum::PUBLIC
+                ? $propertyDto->withValue($constructorClass->getProperty($name)->getValue($object))
+                : $propertyDto;
+        }
+
+        $methodGetters = [];
+        foreach ($reflectionObjectDto->getMethodGetters() as $methodDto) {
+            $methodGetters[] = $methodDto->withValue($reflectionClass->getMethod($methodDto->getName())->invoke($object));
+        }
+
+        return new ReflectionObjectDto(
+            $reflectionObjectDto->getAttributesClass(),
+            $propertiesClass,
+            $propertiesConst,
+            $methodGetters,
+            $reflectionObjectDto->getMethodOther(),
+            $reflectionObjectDto->getMethodSetters(),
+        );
+    }
+
+    /**
+     * @param AttributeDto[] $attributes
+     */
+    private function converterAttribute(array $attributes): ?ConverterAttributeInterface
+    {
+        foreach ($attributes as $attribute) {
+            if ($attribute->getConverterAttribute() instanceof ConverterAttributeInterface) {
+                return $attribute->getConverterAttribute();
+            }
+        }
+
+        return null;
     }
 }

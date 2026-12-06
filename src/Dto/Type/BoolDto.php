@@ -26,6 +26,6 @@ final readonly class BoolDto implements ValueDtoInterface
 
     public function getValue(): bool
     {
-        return filter_var($this->value, FILTER_VALIDATE_BOOL);
+        return is_bool($this->value) ? $this->value : filter_var($this->value, FILTER_VALIDATE_BOOL);
     }
 }

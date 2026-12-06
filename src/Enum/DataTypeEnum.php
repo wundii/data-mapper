@@ -13,6 +13,7 @@ enum DataTypeEnum: string
     case NULL = 'null';
     case OBJECT = 'object';
     case STRING = 'string';
+    case UNION = 'union';
 
     public static function fromString(?string $type): string|self
     {

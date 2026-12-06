@@ -19,9 +19,9 @@ use Wundii\DataMapper\Enum\ApproachEnum;
 
 class NeonTypesTest extends TestCase
 {
-    public function dataMapper(): DataMapper
+    public function dataMapper(bool $strict = true): DataMapper
     {
-        $dataConfig = new DataConfig(ApproachEnum::PROPERTY);
+        $dataConfig = new DataConfig(ApproachEnum::PROPERTY, strict: $strict);
         return new DataMapper($dataConfig);
     }
 
@@ -119,7 +119,7 @@ class NeonTypesTest extends TestCase
     {
         $file = __DIR__ . '/NeonFiles/TypeInt02.neon';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->neon(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(33);
@@ -129,7 +129,7 @@ class NeonTypesTest extends TestCase
 
         $file = __DIR__ . '/NeonFiles/TypeInt03.neon';
 
-        $return = $this->dataMapper()
+        $return = $this->dataMapper(false)
             ->neon(file_get_contents($file), TypeInt::class);
 
         $expected = new TypeInt(44);

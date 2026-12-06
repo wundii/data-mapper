@@ -20,12 +20,19 @@ interface ElementDtoInterface
 
     public function getTargetType(): ?string;
 
+    /**
+     * @return string[]
+     */
+    public function getUnionTypes(): array;
+
     public function isNullable(): bool;
 
     /**
      * @return AttributeDto[]
      */
     public function getAttributes(): array;
+
+    public function getConverterAttribute(): ?ConverterAttributeInterface;
 
     public function getStringValue(): string;
 

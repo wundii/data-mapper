@@ -21,7 +21,7 @@ class XmlApproachExtendedTest extends TestCase
         $dataConfig = new DataConfig(ApproachEnum::CONSTRUCTOR);
         $dataMapper = new DataMapper();
         $dataMapper->setDataConfig($dataConfig);
-        $return = $dataMapper->xml(file_get_contents($file), BaseConstructor::class);
+        $return = $dataMapper->list()->xml(file_get_contents($file), BaseConstructor::class);
 
         $expected01 = new BaseConstructor(
             222.22,

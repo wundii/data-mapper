@@ -39,12 +39,12 @@ class ReflectionUseParser extends AbstractReflectionParser
         ];
 
         if (file_exists((string) $reflectionClass->getFileName()) === false) {
-            throw DataMapperException::Error('File not found: ' . $reflectionClass->getFileName());
+            throw DataMapperException::error('File not found: ' . $reflectionClass->getFileName());
         }
 
         $fileContent = file_get_contents($reflectionClass->getFileName() ?: '');
         if ($fileContent === false) {
-            throw DataMapperException::Error('Could not read file content from ' . $reflectionClass->getFileName());
+            throw DataMapperException::error('Could not read file content from ' . $reflectionClass->getFileName());
         }
 
         $useStatement = null;
@@ -139,7 +139,7 @@ class ReflectionUseParser extends AbstractReflectionParser
     public function parse(object|string $objectOrClass): ?UseStatementsDto
     {
         if (! is_object($objectOrClass) && ! class_exists($objectOrClass) && ! interface_exists($objectOrClass)) {
-            throw DataMapperException::InvalidArgument(sprintf('object %s does not exist', $objectOrClass));
+            throw DataMapperException::invalidArgument(sprintf('object %s does not exist', $objectOrClass));
         }
 
         $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
@@ -155,7 +155,7 @@ class ReflectionUseParser extends AbstractReflectionParser
         }
 
         if ($reflectionClass->getFileName() === false) {
-            throw DataMapperException::Error('Could not get file name from ' . $classString);
+            throw DataMapperException::error('Could not get file name from ' . $classString);
         }
 
         return self::$useStatementsCache[$classString] = $this->parseToken($reflectionClass);

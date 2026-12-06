@@ -23,7 +23,12 @@ interface SourceDataInterface
     );
 
     /**
-     * @return T|T[]
+     * @return T
      */
-    public function resolve(): object|array;
+    public function resolve(): object;
+
+    /**
+     * @return array<int|string, T>
+     */
+    public function resolveList(): array;
 }

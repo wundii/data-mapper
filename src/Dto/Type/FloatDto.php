@@ -26,6 +26,10 @@ final readonly class FloatDto implements ValueDtoInterface
 
     public function getValue(): float
     {
+        if (is_float($this->value)) {
+            return $this->value;
+        }
+
         return filter_var($this->value, FILTER_VALIDATE_FLOAT) ?: $this->stringToFloat();
     }
 

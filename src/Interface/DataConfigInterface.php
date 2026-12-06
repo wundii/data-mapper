@@ -18,5 +18,11 @@ interface DataConfigInterface
      */
     public function getClassMap(): array;
 
+    /**
+     * true: values which cannot be converted into the target type without loss throw an exception
+     * false: values are converted as far as possible, e.g. the string 'abc' into the integer 0
+     */
+    public function isStrict(): bool;
+
     public function mapClassName(string $objectName): string;
 }
