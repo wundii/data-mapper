@@ -6,7 +6,6 @@ namespace Wundii\DataMapper\SourceData;
 
 use Override;
 use ReflectionException;
-use SplFileObject;
 use Wundii\DataMapper\Dto\CsvDto;
 use Wundii\DataMapper\Enum\SourceTypeEnum;
 use Wundii\DataMapper\Exception\DataMapperException;
@@ -88,43 +87,9 @@ final class CsvSourceData extends AbstractSourceData
                 throw DataMapperException::error(sprintf('The file "%s" could not be read', $source));
             }
 
-            $csv = new SplFileObject($source);
-            $csv->setFlags(SplFileObject::READ_CSV);
-            $csv->setCsvControl(
-                $this->source->getSeparator(),
-                $this->source->getEnclosure(),
-                $this->source->getEscape(),
-            );
-
-            $csv->rewind();
-            $csv->seek($this->source->getHeaderLine());
-
-            /** @var string[] $header */
-            $header = (array) $csv->current();
-            $headerCnt = count($header);
-            $csvArray = [];
-
-            for ($csv->seek($this->source->getFirstLine()); ! $csv->eof(); $csv->next()) {
-                $row = (array) $csv->current();
-
-                if (count($row) !== $headerCnt) {
-                    continue;
-                }
-
-                /**
-                 * Skip empty rows at the end of the file.
-                 */
-                /** @phpstan-ignore-next-line bug, Left side of && is always false. ->oef() can be false or true*/
-                if ($csv->eof() && $row === [null]) {
-                    continue;
-                }
-
-                $csvArray[] = array_combine($header, $row);
-
-            }
+            $csvArray = $this->readRows($this->source, $source);
         } finally {
             if ($isContent) {
-                unset($csv);
                 unlink($source);
             }
         }
@@ -136,5 +101,44 @@ final class CsvSourceData extends AbstractSourceData
             $this->rootElementTree,
             $this->forceInstance,
         );
+    }
+
+    /**
+     * @return array<int, array<string, string|null>>
+     * @throws DataMapperException
+     */
+    private function readRows(CsvDto $csvDto, string $path): array
+    {
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            throw DataMapperException::error(sprintf('The file "%s" could not be read', $path));
+        }
+
+        $header = [];
+        $rows = [];
+
+        try {
+            for ($line = 0; ($row = fgetcsv($handle, null, $csvDto->getSeparator(), $csvDto->getEnclosure(), $csvDto->getEscape())) !== false; ++$line) {
+                if ($line === $csvDto->getHeaderLine()) {
+                    $header = array_map(strval(...), $row);
+                    continue;
+                }
+
+                if ($line < $csvDto->getFirstLine() || count($row) !== count($header)) {
+                    continue;
+                }
+
+                /** an empty line at the end of the file is not a row */
+                if ($row === [null] && feof($handle)) {
+                    continue;
+                }
+
+                $rows[] = array_combine($header, $row);
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        return $rows;
     }
 }
