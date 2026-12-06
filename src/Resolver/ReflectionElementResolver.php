@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Wundii\DataMapper\Resolver;
 
+use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -273,10 +274,14 @@ class ReflectionElementResolver
         $dataType = $this->getDataType($oneType, $targetTypes);
         $targetType = $this->getTargetType($targetTypes, $objectOrClass);
 
-        /**
-         * Constructor properties are not accessible, this was updated with the survey of class properties
-         */
-        $accessibleEnum = self::accessible($reflectionMethod);
+        /** a promoted parameter has the visibility of its property and not of the constructor */
+        $promotedClass = $reflectionParameter instanceof ReflectionParameter && $reflectionParameter->isPromoted()
+            ? $reflectionParameter->getDeclaringClass()
+            : null;
+
+        $accessibleEnum = $promotedClass instanceof ReflectionClass
+            ? self::accessible($promotedClass->getProperty($name))
+            : self::accessible($reflectionMethod);
 
         $isDefaultValueAvailable = $reflectionParameter instanceof ReflectionProperty
             ? $reflectionParameter->hasDefaultValue()

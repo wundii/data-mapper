@@ -241,4 +241,52 @@ class CsvTest extends TestCase
 
         $this->assertSame($before, $after);
     }
+
+    public function testFieldWithLineBreak(): void
+    {
+        $csv = "amount,name\n" .
+            "1000,\"Nostromo\nUSCSS\"\n" .
+            "1001,Weyland-Yutani\n";
+
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv($csv, BaseMix::class);
+
+        $this->assertEquals([
+            new BaseMix(1000, "Nostromo\nUSCSS"),
+            new BaseMix(1001, 'Weyland-Yutani'),
+        ], $return);
+    }
+
+    public function testHeaderLineIsCountedInRecordsAndNotInPhysicalLines(): void
+    {
+        $csv = "\"exported by\nWeyland-Yutani\"\n" .
+            "amount,name\n" .
+            "1000,Nostromo\n";
+
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv($csv, BaseMix::class, headerLine: 2, firstLine: 3);
+
+        $this->assertEquals([new BaseMix(1000, 'Nostromo')], $return);
+    }
+
+    public function testEmptyLinesAndWindowsLineEndingsAreIgnored(): void
+    {
+        $csv = "amount,name\r\n" .
+            "1000,Nostromo\r\n" .
+            "\r\n" .
+            "1001,Weyland-Yutani\r\n" .
+            "\r\n";
+
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv($csv, BaseMix::class);
+
+        $this->assertEquals([
+            new BaseMix(1000, 'Nostromo'),
+            new BaseMix(1001, 'Weyland-Yutani'),
+        ], $return);
+    }
+
+    public function testLastRowWithoutLineBreak(): void
+    {
+        $return = $this->dataMapper(ApproachEnum::CONSTRUCTOR)->list()->csv("amount,name\n1000,Nostromo", BaseMix::class);
+
+        $this->assertEquals([new BaseMix(1000, 'Nostromo')], $return);
+    }
 }

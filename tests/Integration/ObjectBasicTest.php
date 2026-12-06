@@ -13,6 +13,8 @@ use Integration\Objects\Serialize\Properties;
 use Integration\Objects\Serialize\SubConstructorProperty;
 use Integration\Objects\Serialize\ToArray;
 use Integration\Objects\Types\TypeString;
+use MockClasses\ObjectSource\Product;
+use MockClasses\ObjectSource\ProductExport;
 use PHPUnit\Framework\TestCase;
 use Wundii\DataMapper\DataConfig;
 use Wundii\DataMapper\DataMapper;
@@ -161,5 +163,33 @@ class ObjectBasicTest extends TestCase
 
         $this->assertInstanceOf(BaseConstructor::class, $return);
         $this->assertEquals($expected, $return);
+    }
+
+    public function testPublicValuesOfAnInheritedSourceObject(): void
+    {
+        $return = (new DataMapper(new DataConfig(ApproachEnum::PROPERTY)))->object(new Product('Nostromo', 100.0), ProductExport::class);
+
+        $this->assertSame('A-1', $return->sku);
+        $this->assertSame('Nostromo', $return->name);
+        $this->assertSame(119.0, $return->grossPrice);
+    }
+
+    public function testPrivateValuesOfASourceObjectAreNotExported(): void
+    {
+        $return = (new DataMapper(new DataConfig(ApproachEnum::PROPERTY)))->object(new Product('Nostromo', 100.0), ProductExport::class);
+
+        $this->assertSame('', $return->internalNote);
+        $this->assertSame(0.0, $return->netPrice);
+    }
+
+    public function testEveryObjectOfAListKeepsItsOwnValues(): void
+    {
+        $return = (new DataMapper(new DataConfig(ApproachEnum::PROPERTY)))->list()->object([
+            new Product('Nostromo', 100.0),
+            new Product('Sulaco', 200.0),
+        ], ProductExport::class);
+
+        $this->assertSame(['Nostromo', 'Sulaco'], array_map(static fn (ProductExport $productExport): string => $productExport->name, $return));
+        $this->assertSame([119.0, 238.0], array_map(static fn (ProductExport $productExport): float => $productExport->grossPrice, $return));
     }
 }

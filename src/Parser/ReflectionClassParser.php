@@ -11,6 +11,7 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
 use ReflectionUnionType;
+use Throwable;
 use Wundii\DataMapper\Dto\AnnotationDto;
 use Wundii\DataMapper\Dto\AttributeDto;
 use Wundii\DataMapper\Dto\ElementDto;
@@ -51,7 +52,13 @@ class ReflectionClassParser extends AbstractReflectionParser
 
         /** the structure of a class is parsed once, only the values are read per object */
         if ($takeValue && is_object($objectOrClass)) {
-            return $this->withValues($this->parse($objectOrClass::class), $objectOrClass);
+            $reflectionObjectDto = $this->parse($objectOrClass::class);
+
+            try {
+                return $this->withValues($reflectionObjectDto, $objectOrClass);
+            } catch (Throwable $throwable) {
+                throw DataMapperException::fromThrowable('Could not read the values of ' . $objectOrClass::class, $throwable);
+            }
         }
 
         $reflectionObjectDto = $this->reflectionObjectDtoCache($objectOrClass, false);

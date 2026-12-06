@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Integration;
 
 use DateMalformedStringException;
+use Error;
+use Integration\Objects\Types\TypeString;
 use InvalidArgumentException;
 use MockClasses\ConstructorValidation;
 use MockClasses\Order\Order;
+use MockClasses\UninitializedSource;
 use PHPUnit\Framework\TestCase;
 use Wundii\DataMapper\DataConfig;
 use Wundii\DataMapper\DataMapper;
@@ -122,5 +125,16 @@ class ExceptionTest extends TestCase
 
         $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException->getPrevious());
         $this->assertSame('Could not create an instance of MockClasses\ConstructorValidation: The id must not be negative', $dataMapperException->getMessage());
+    }
+
+    public function testUninitializedPropertyOfAnObjectSourceIsConverted(): void
+    {
+        try {
+            $this->dataMapper()->object(new UninitializedSource(), TypeString::class);
+            $this->fail('DataMapperException was not thrown');
+        } catch (DataMapperException $dataMapperException) {
+            $this->assertStringContainsString('Could not read the values of ' . UninitializedSource::class, $dataMapperException->getMessage());
+            $this->assertInstanceOf(Error::class, $dataMapperException->getPrevious());
+        }
     }
 }

@@ -65,5 +65,5 @@ converter for a property, a setter or a constructor parameter. See the README fo
 ## Changed interfaces
 - `DataConfigInterface::isStrict(): bool` was added.
 - `SourceDataInterface::resolve()` returns one object, `SourceDataInterface::resolveList()` was added.
-- `ElementDtoInterface::getUnionTypes(): array` was added.
+- `ElementDtoInterface::getUnionTypes(): array` and `ElementDtoInterface::getConverterAttribute(): ?ConverterAttributeInterface` were added.
 - `DataTypeEnum::UNION` was added.

@@ -24,6 +24,15 @@ final class Invoice
     #[Converter(CentConverter::class)]
     public int $cents = 0;
 
+    /**
+     * @var string[]
+     */
+    #[Separated(';')]
+    public array $tags = [];
+
+    #[Converter(PositionConverter::class)]
+    public string $position = '';
+
     private ?DateTimeImmutable $shippedAt = null;
 
     public function __construct(

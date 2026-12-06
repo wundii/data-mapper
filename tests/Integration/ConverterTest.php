@@ -8,6 +8,7 @@ use DateTime;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use MockClasses\Converter\Invoice;
+use MockClasses\Converter\InvoiceSource;
 use PHPUnit\Framework\TestCase;
 use Wundii\DataMapper\DataConfig;
 use Wundii\DataMapper\DataMapper;
@@ -122,5 +123,62 @@ class ConverterTest extends TestCase
             $this->assertInstanceOf(InvalidArgumentException::class, $dataMapperException->getPrevious());
             $this->assertSame('cents', $dataMapperException->getPath());
         }
+    }
+
+    public function testObjectSource(): void
+    {
+        $return = $this->dataMapper()->object(new InvoiceSource('24.12.2026', '12,34 €'), Invoice::class);
+
+        $this->assertSame('2026-12-24', $return->date?->format('Y-m-d'));
+        $this->assertSame(1234, $return->cents);
+        $this->assertNull($return->paidAt);
+    }
+
+    public function testOwnAttributeWithOptions(): void
+    {
+        $return = $this->dataMapper()->array([
+            'tags' => 'urgent;paid;export',
+        ], Invoice::class);
+
+        $this->assertSame(['urgent', 'paid', 'export'], $return->tags);
+    }
+
+    public function testConverterReceivesAStructureOfTheSource(): void
+    {
+        $return = $this->dataMapper()->json('{"position": {"lat": 52.52, "lng": 13.4}}', Invoice::class);
+
+        $this->assertSame('52.52,13.4', $return->position);
+    }
+
+    public function testConverterIsUsedForEveryElementOfAList(): void
+    {
+        $return = $this->dataMapper()->list()->array([
+            [
+                'date' => '24.12.2026',
+            ],
+            [
+                'date' => '31.12.2026',
+            ],
+        ], Invoice::class);
+
+        $this->assertSame(['2026-12-24', '2026-12-31'], array_map(
+            static fn (Invoice $invoice): ?string => $invoice->date?->format('Y-m-d'),
+            $return,
+        ));
+    }
+
+    public function testInvalidElementOfAListReportsThePath(): void
+    {
+        $this->expectException(DataMapperException::class);
+        $this->expectExceptionMessage('(path: 1.date)');
+
+        $this->dataMapper()->list()->array([
+            [
+                'date' => '24.12.2026',
+            ],
+            [
+                'date' => 'tomorrow',
+            ],
+        ], Invoice::class);
     }
 }
