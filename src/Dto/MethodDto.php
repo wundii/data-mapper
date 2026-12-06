@@ -104,11 +104,6 @@ final readonly class MethodDto implements ElementDtoInterface
         return $sourceName;
     }
 
-    public function getGetterName(): string
-    {
-        return $this->name;
-    }
-
     public function getDataType(): string|DataTypeEnum
     {
         return $this->dataType;

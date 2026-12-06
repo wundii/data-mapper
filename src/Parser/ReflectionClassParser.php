@@ -61,7 +61,7 @@ class ReflectionClassParser extends AbstractReflectionParser
             }
         }
 
-        $reflectionObjectDto = $this->reflectionObjectDtoCache($objectOrClass, false);
+        $reflectionObjectDto = $this->reflectionObjectDtoCache($objectOrClass);
         if ($reflectionObjectDto instanceof ReflectionObjectDto) {
             return $reflectionObjectDto;
         }
@@ -104,7 +104,7 @@ class ReflectionClassParser extends AbstractReflectionParser
             $methodsSetClass,
         );
 
-        return $this->setReflectionObjectDtoCache($objectOrClass, false, $reflectionObjectDto);
+        return $this->setReflectionObjectDtoCache($objectOrClass, $reflectionObjectDto);
     }
 
     /**

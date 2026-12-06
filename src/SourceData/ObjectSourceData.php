@@ -6,6 +6,7 @@ namespace Wundii\DataMapper\SourceData;
 
 use Override;
 use ReflectionException;
+use UnitEnum;
 use Wundii\DataMapper\Dto\PropertyDto;
 use Wundii\DataMapper\Dto\ReflectionObjectDto;
 use Wundii\DataMapper\Dto\Type\ArrayDto;
@@ -49,7 +50,7 @@ final class ObjectSourceData extends AbstractSourceData
             throw DataMapperException::error(sprintf('Element array invalid element data type %s for the target %s', $type, $destination));
         }
 
-        foreach ($availableDataList as $availableData) {
+        foreach ($availableDataList as $key => $availableData) {
             $name = $availableData->getName();
             $value = $this->scalarValue($availableData);
             $objectPropertyDto = null;
@@ -72,7 +73,7 @@ final class ObjectSourceData extends AbstractSourceData
                     default => throw DataMapperException::error(sprintf('Element array invalid element data type %s for the target %s', $type, $name)),
                 };
             } catch (DataMapperException $dataMapperException) {
-                throw $dataMapperException->prependPath($name);
+                throw $dataMapperException->prependPath($key);
             }
 
             if ($dataType === DataTypeEnum::OBJECT && $data->getValue() === []) {
@@ -117,7 +118,9 @@ final class ObjectSourceData extends AbstractSourceData
             $childPropertyDtos = [];
             $childObjectDto = null;
 
-            if ($elementDto->isNullable() && $value === '') {
+            $sourceValue = $availableData->getValue();
+
+            if ($elementDto->isNullable() && ($sourceValue === null || $sourceValue === '')) {
                 $dataType = DataTypeEnum::NULL;
             }
 
@@ -140,9 +143,15 @@ final class ObjectSourceData extends AbstractSourceData
             }
 
             if ($dataType === DataTypeEnum::OBJECT) {
-                $objectDtoValue = $availableData->getValue();
+                $objectDtoValue = $sourceValue;
                 if (! is_object($objectDtoValue)) {
                     throw DataMapperException::error(sprintf('Element array invalid object type for %s', $name));
+                }
+
+                /** an enum case has no properties to read, it is taken as it is */
+                if ($objectDtoValue instanceof UnitEnum) {
+                    $dataList[] = new ObjectDto($objectDtoValue, [], $name);
+                    continue;
                 }
 
                 $childObjectDto = (new ReflectionClassParser())->parse($objectDtoValue, true);

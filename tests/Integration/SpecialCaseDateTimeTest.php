@@ -9,6 +9,7 @@ use DateTimeZone;
 use Integration\Objects\Types\TypeDateTimeConstructor;
 use Integration\Objects\Types\TypeDateTimeProperty;
 use Integration\Objects\Types\TypeDateTimeSetter;
+use MockClasses\Order\Order;
 use PHPUnit\Framework\TestCase;
 use Wundii\DataMapper\DataConfig;
 use Wundii\DataMapper\DataMapper;
@@ -122,5 +123,17 @@ class SpecialCaseDateTimeTest extends TestCase
     {
         $dataConfig = new DataConfig($approach);
         return new DataMapper($dataConfig);
+    }
+
+    public function testSerializedRepresentationWithoutTimezone(): void
+    {
+        $result = $this->dataMapper(ApproachEnum::PROPERTY)->array([
+            'date' => [
+                'date' => '2025-06-15 14:30:00.000000',
+            ],
+        ], Order::class);
+
+        $this->assertSame('2025-06-15 14:30:00', $result->date?->format('Y-m-d H:i:s'));
+        $this->assertSame(date_default_timezone_get(), $result->date?->getTimezone()->getName());
     }
 }

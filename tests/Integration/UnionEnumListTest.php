@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Integration;
 
+use DateTimeImmutable;
 use MockClasses\Order\Cart;
 use MockClasses\Order\CartItem;
 use MockClasses\Order\Customer;
 use MockClasses\Order\Item;
+use MockClasses\Order\Reminder;
 use MockClasses\Order\Status;
 use MockClasses\TestEnum;
 use MockClasses\TestIntEnum;
@@ -226,5 +228,39 @@ class UnionEnumListTest extends TestCase
         $return = (new DataMapper(new DataConfig(ApproachEnum::SETTER)))->json('{"items": {"sku": "A-1"}}', Cart::class);
 
         $this->assertSame(['A-1'], $this->skus($return->getItems()));
+    }
+
+    public function testUnionOfScalarAndDateTakesTheDateForAString(): void
+    {
+        $return = $this->dataMapper()->array([
+            'dueAt' => '2026-12-24 10:00:00',
+        ], Reminder::class);
+
+        $this->assertInstanceOf(DateTimeImmutable::class, $return->dueAt);
+        $this->assertSame('2026-12-24 10:00', $return->dueAt->format('Y-m-d H:i'));
+    }
+
+    public function testUnionOfScalarAndDateKeepsTheScalar(): void
+    {
+        $return = $this->dataMapper()->array([
+            'dueAt' => 14,
+        ], Reminder::class);
+
+        $this->assertSame(14, $return->dueAt);
+    }
+
+    public function testDocBlockOfTheConstructorIsUsedForPromotedProperties(): void
+    {
+        $return = $this->dataMapper()->array([
+            'items' => [
+                [
+                    'sku' => 'A',
+                    'price' => '1.5',
+                ],
+            ],
+        ], Reminder::class);
+
+        $this->assertContainsOnlyInstancesOf(Item::class, $return->items);
+        $this->assertSame(1.5, $return->items[0]->price);
     }
 }

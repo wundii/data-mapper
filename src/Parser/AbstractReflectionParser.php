@@ -137,18 +137,9 @@ abstract class AbstractReflectionParser
         return $elementDto;
     }
 
-    public function reflectionObjectDtoCache(object|string $objectOrClass, bool $takeValue): ?ReflectionObjectDto
+    public function reflectionObjectDtoCache(object|string $objectOrClass): ?ReflectionObjectDto
     {
-        if ($takeValue) {
-            return null;
-        }
-
         $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
-
-        if ($objectOrClass instanceof ReflectionObjectDto) {
-            self::$reflectionObjectDtoCache[$classString] = $objectOrClass;
-            return $objectOrClass;
-        }
 
         if (! array_key_exists($classString, self::$reflectionObjectDtoCache)) {
             return null;
@@ -159,13 +150,8 @@ abstract class AbstractReflectionParser
 
     public function setReflectionObjectDtoCache(
         object|string $objectOrClass,
-        bool $takeValue,
         ReflectionObjectDto $reflectionObjectDto,
     ): ReflectionObjectDto {
-        if ($takeValue) {
-            return $reflectionObjectDto;
-        }
-
         $classString = is_object($objectOrClass) ? $objectOrClass::class : $objectOrClass;
         self::$reflectionObjectDtoCache[$classString] = $reflectionObjectDto;
 

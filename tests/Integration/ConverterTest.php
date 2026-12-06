@@ -9,6 +9,8 @@ use DateTimeImmutable;
 use InvalidArgumentException;
 use MockClasses\Converter\Invoice;
 use MockClasses\Converter\InvoiceSource;
+use MockClasses\Converter\MisplacedDateFormat;
+use MockClasses\Order\Customer;
 use PHPUnit\Framework\TestCase;
 use Wundii\DataMapper\DataConfig;
 use Wundii\DataMapper\DataMapper;
@@ -178,6 +180,29 @@ class ConverterTest extends TestCase
             ],
             [
                 'date' => 'tomorrow',
+            ],
+        ], Invoice::class);
+    }
+
+    public function testDateTimeFormatOnATargetWhichIsNoDateIsRejected(): void
+    {
+        $this->expectException(DataMapperException::class);
+        $this->expectExceptionMessage('The target type ' . Customer::class . ' is not a DateTime or DateTimeImmutable (path: customer)');
+
+        $this->dataMapper()->array([
+            'customer' => '24.12.2026',
+        ], MisplacedDateFormat::class);
+    }
+
+    public function testDateTimeFormatRejectsAStructure(): void
+    {
+        $this->expectException(DataMapperException::class);
+        $this->expectExceptionMessage('Expected a string for the date format d.m.Y, got array (path: date)');
+
+        $this->dataMapper()->array([
+            'date' => [
+                'day' => 24,
+                'month' => 12,
             ],
         ], Invoice::class);
     }

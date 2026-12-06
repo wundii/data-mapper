@@ -331,10 +331,6 @@ final class DtoObjectResolver
      */
     private function readOnlyProperties(object $instance): array
     {
-        if (isset(self::$readOnlyCache[$instance::class])) {
-            return self::$readOnlyCache[$instance::class];
-        }
-
         $readOnlyProperties = [];
         foreach ((new ReflectionClass($instance))->getProperties() as $reflectionProperty) {
             if ($reflectionProperty->isReadOnly()) {
