@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Integration;
 
+use MockClasses\Order\Cart;
+use MockClasses\Order\CartItem;
 use MockClasses\Order\Customer;
 use MockClasses\Order\Item;
 use MockClasses\Order\Status;
@@ -186,5 +188,43 @@ class UnionEnumListTest extends TestCase
         $this->assertSame(1.5, $return->list[0]->price);
         $this->assertInstanceOf(Item::class, $return->map['B']);
         $this->assertSame([1, 2], $return->ints);
+    }
+
+    /**
+     * @param CartItem[] $items
+     * @return string[]
+     */
+    private function skus(array $items): array
+    {
+        return array_map(static fn (CartItem $cartItem): string => $cartItem->getSku(), $items);
+    }
+
+    public function testSetterForOneElementOrAListWithRepeatedXmlElements(): void
+    {
+        $xml = '<cart><items><sku>A-1</sku></items><items><sku>B-2</sku></items></cart>';
+
+        $return = (new DataMapper(new DataConfig(ApproachEnum::SETTER)))->xml($xml, Cart::class);
+
+        $this->assertSame(['A-1', 'B-2'], $this->skus($return->getItems()));
+    }
+
+    public function testSetterForOneElementOrAListWithAList(): void
+    {
+        $return = (new DataMapper(new DataConfig(ApproachEnum::SETTER)))->array([
+            'items' => [[
+                'sku' => 'A-1',
+            ], [
+                'sku' => 'B-2',
+            ]],
+        ], Cart::class);
+
+        $this->assertSame(['A-1', 'B-2'], $this->skus($return->getItems()));
+    }
+
+    public function testSetterForOneElementOrAListWithOneElement(): void
+    {
+        $return = (new DataMapper(new DataConfig(ApproachEnum::SETTER)))->json('{"items": {"sku": "A-1"}}', Cart::class);
+
+        $this->assertSame(['A-1'], $this->skus($return->getItems()));
     }
 }

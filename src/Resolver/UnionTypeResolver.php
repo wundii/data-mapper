@@ -32,7 +32,15 @@ final readonly class UnionTypeResolver
         $class = count($classes) === 1 ? $classes[0] : null;
 
         if ($isStructure) {
-            if ($has(DataTypeEnum::ARRAY) && ! is_object($value)) {
+            /**
+             * array|Foo with Foo[] accepts one element or a list of them.
+             * Only a list is an array, a xml element cannot be distinguished and is one element.
+             */
+            $isOneElement = $class !== null
+                && $elementDto->getTargetType() === $class
+                && (! is_array($value) || ! array_is_list($value));
+
+            if ($has(DataTypeEnum::ARRAY) && ! is_object($value) && ! $isOneElement) {
                 return [DataTypeEnum::ARRAY, $elementDto->getTargetType()];
             }
 
