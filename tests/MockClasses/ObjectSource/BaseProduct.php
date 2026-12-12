@@ -9,5 +9,4 @@ class BaseProduct
     public string $sku = 'A-1';
 
     private string $internalNote = 'do not export';
-
 }
