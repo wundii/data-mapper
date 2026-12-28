@@ -21,7 +21,7 @@
   },
   "require-dev": {
     "nette/neon": "3.4.10",
-    "phpstan/phpstan": "2.4.0",
+    "phpstan/phpstan": "2.4.1",
     "phpstan/phpstan-strict-rules": "2.1.3",
     "phpunit/phpunit": "12.5.48",
     "rector/rector": "2.9.4",
